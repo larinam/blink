@@ -131,7 +131,7 @@ struct ScheduleTests {
         var harness = Harness()
         harness.work(600)
         harness.startBreak(.long)
-        harness.work(900)
+        harness.work(60)
 
         #expect(harness.snapshot.summary.longCompleted == 1)
         #expect(harness.completions(of: .long) == 1)
@@ -168,10 +168,10 @@ struct ScheduleTests {
         var harness = Harness()
         harness.work(600)
         harness.startBreak(.long)
-        harness.work(300)
+        harness.work(30)
 
-        #expect(harness.snapshot.activeBreak?.remaining == 600)
-        // Neither schedule moved during the five minutes of break.
+        #expect(harness.snapshot.activeBreak?.remaining == 30)
+        // Neither schedule moved during the break.
         #expect(harness.snapshot.shortRemaining == 1200 - 600)
         #expect(harness.snapshot.longRemaining == 7200 - 600)
     }

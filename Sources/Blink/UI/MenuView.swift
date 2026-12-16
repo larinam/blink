@@ -151,10 +151,16 @@ struct MenuView: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var movementHint: String {
+        let snapshot = model.snapshot
+        if snapshot.settings.randomizeMovement && snapshot.randomMovement == nil { return "random movement" }
+        return snapshot.presentationSettings.movementActivity.label.lowercased()
+    }
+
     private func breakHint(_ kind: BreakKind) -> String {
         switch kind {
         case .short: "\(clockText(model.snapshot.settings.shortDuration)) of distant focus"
-        case .movement: "\(clockText(model.snapshot.settings.movementDuration)) away · \(model.snapshot.settings.movementActivity.label.lowercased())"
+        case .movement: "\(clockText(model.snapshot.settings.movementDuration)) away · \(movementHint)"
         case .long: "\(clockText(model.snapshot.settings.longDuration)) away from screens"
         }
     }

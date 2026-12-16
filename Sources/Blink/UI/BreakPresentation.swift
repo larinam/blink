@@ -31,6 +31,7 @@ extension MovementActivity {
     var label: String {
         switch self {
         case .sitUps: "10 sit-ups"
+        case .pushUps: "10 push-ups"
         case .squats: "10 squats"
         case .walk: "A short walk"
         case .stretch: "Gentle stretching"
@@ -41,6 +42,7 @@ extension MovementActivity {
     var promptTitle: String {
         switch self {
         case .sitUps: "Try 10 sit-ups."
+        case .pushUps: "Try 10 push-ups."
         case .squats: "Try 10 squats."
         case .walk: "Take a little walk."
         case .stretch: "Make room to stretch."
@@ -51,6 +53,7 @@ extension MovementActivity {
     var instruction: String {
         switch self {
         case .sitUps: "Try 10 sit-ups, at your own pace."
+        case .pushUps: "Try 10 push-ups, at your own pace."
         case .squats: "Try 10 squats, at your own pace."
         case .walk: "A short walk, at your own pace."
         case .stretch: "Gentle stretching, if comfortable."

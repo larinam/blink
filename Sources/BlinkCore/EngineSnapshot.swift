@@ -28,6 +28,14 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
 /// corresponding settings flag is on.
 public struct EngineSnapshot: Equatable, Sendable {
     public let settings: AppSettings
+    public let randomMovement: MovementActivity?
+
+    public var presentationSettings: AppSettings {
+        var result = settings
+        if let randomMovement { result.movementActivity = randomMovement }
+        return result
+    }
+
     public let summary: DailySummary
     public let status: EngineStatus
     public let shortRemaining: TimeInterval
@@ -43,6 +51,7 @@ public struct EngineSnapshot: Equatable, Sendable {
 
     public init(
         settings: AppSettings,
+        randomMovement: MovementActivity? = nil,
         summary: DailySummary,
         status: EngineStatus,
         shortRemaining: TimeInterval,
@@ -54,6 +63,7 @@ public struct EngineSnapshot: Equatable, Sendable {
         quietUntil: Date?
     ) {
         self.settings = settings
+        self.randomMovement = randomMovement
         self.summary = summary
         self.status = status
         self.shortRemaining = shortRemaining

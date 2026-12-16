@@ -24,17 +24,17 @@ struct CoarseTickTests {
     func coarseAndFineTicksAgree() {
         var coarse = Harness()
         coarse.startBreak(.long)
-        coarse.tick(step: 1500)
+        coarse.tick(step: 660)
 
         var fine = Harness()
         fine.startBreak(.long)
-        fine.work(1500)
+        fine.work(660)
 
         #expect(coarse.snapshot.shortRemaining == fine.snapshot.shortRemaining)
         #expect(coarse.snapshot.longRemaining == fine.snapshot.longRemaining)
         #expect(coarse.snapshot.summary == fine.snapshot.summary)
         #expect(coarse.snapshot.activeBreak == fine.snapshot.activeBreak)
-        // 900 seconds of break then 600 of work, however the ticks were sliced.
+        // 60 seconds of break then 600 of work, however the ticks were sliced.
         #expect(coarse.snapshot.longRemaining == 7200 - 600)
     }
 
@@ -106,7 +106,7 @@ struct CoarseTickTests {
     func restoredBreakCompletesOnFreshTime() throws {
         var harness = Harness()
         harness.startBreak(.long)
-        harness.work(892)
+        harness.work(52)
 
         let data = try JSONEncoder().encode(harness.engine.state)
         let restored = try JSONDecoder().decode(EngineState.self, from: data)

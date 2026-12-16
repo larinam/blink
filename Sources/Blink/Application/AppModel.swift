@@ -118,14 +118,22 @@ final class AppModel: ObservableObject {
     @discardableResult
     func saveSettings(_ settings: AppSettings) -> Bool {
         tick()
-        do {
-            try engine.updateSettings(settings, now: Date())
-            publish(persist: true)
-            return true
-        } catch {
-            errorMessage = error.localizedDescription
+        guard !needsStorageReset else {
+            errorMessage = "Reset unreadable saved data in Settings before saving changes."
             return false
         }
+        var updated = engine
+        do {
+            try updated.updateSettings(settings, now: Date())
+            try store.save(updated.state)
+        } catch {
+            errorMessage = "Blink couldn’t save its settings. \(error.localizedDescription)"
+            return false
+        }
+        engine = updated
+        publish(persist: false)
+        announcements.settingsSaved()
+        return true
     }
 
     func finishOnboarding() {
@@ -137,7 +145,11 @@ final class AppModel: ObservableObject {
 
     func preview(_ kind: BreakKind, settings: AppSettings? = nil) {
         guard snapshot.activeBreak == nil, !unavailable else { return }
-        overlays.previewBreak(kind, settings: settings ?? snapshot.settings)
+        var preview = settings ?? snapshot.settings
+        if kind == .movement, preview.randomizeMovement, let activity = MovementActivity.allCases.randomElement() {
+            preview.movementActivity = activity
+        }
+        overlays.previewBreak(kind, settings: preview)
     }
 
     func previewBlink() {
@@ -203,12 +215,12 @@ final class AppModel: ObservableObject {
             // An explicitly started break remains visible during quiet mode;
             // the user's quiet period continues after the manual break finishes.
             overlays.showBreak(kind: active.kind, remaining: active.remaining,
-                               duration: current.settings.duration(for: active.kind), settings: current.settings)
+                               duration: current.settings.duration(for: active.kind), settings: current.presentationSettings)
         } else if current.status == .idle || current.status == .onboarding || current.isQuiet {
             overlays.hideAll()
         } else {
             overlays.dismissBreak()
-            if let pending = current.pendingBreak { overlays.showPrompt(pending, settings: current.settings) }
+            if let pending = current.pendingBreak { overlays.showPrompt(pending, settings: current.presentationSettings) }
             else { overlays.dismissPrompt() }
         }
         let openHint = globalShortcutAvailable

@@ -2,11 +2,8 @@ import Foundation
 
 /// User-facing preferences. Every timing value is in seconds.
 ///
-/// Defaults follow AOA guidance: a 20-second look-away after 20 minutes, and a
-/// 15-minute break after 120 minutes. They are supportive habits, not treatment.
-///
-/// Movement breaks default to two minutes away from the screen each hour and remain
-/// disabled until the user enables them.
+/// Long breaks default to one minute every two hours. Optional movement breaks
+/// default to one minute every hour.
 public struct AppSettings: Codable, Equatable, Sendable {
     public var shortEnabled: Bool
     public var shortInterval: TimeInterval
@@ -26,6 +23,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var movementInterval: TimeInterval
     public var movementDuration: TimeInterval
     public var movementActivity: MovementActivity
+    public var randomizeMovement: Bool
 
     /// Lifecycle state, not a preference: "Restore recommended defaults" must not
     /// clear it. `updateSettings` preserves the existing value and ignores the
@@ -35,11 +33,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public init() {
         self.init(
             shortEnabled: true, shortInterval: 1200, shortDuration: 20,
-            longEnabled: true, longInterval: 7200, longDuration: 900,
+            longEnabled: true, longInterval: 7200, longDuration: 60,
             blinkEnabled: true, blinkInterval: 60,
             idleDetectionEnabled: true, completionSoundEnabled: true,
             onboardingComplete: false,
-            movementEnabled: false, movementInterval: 3600, movementDuration: 120,
+            movementEnabled: false, movementInterval: 3600, movementDuration: 60,
             movementActivity: .squats
         )
     }
@@ -50,7 +48,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         shortDuration: TimeInterval = 20,
         longEnabled: Bool = true,
         longInterval: TimeInterval = 7200,
-        longDuration: TimeInterval = 900,
+        longDuration: TimeInterval = 60,
         blinkEnabled: Bool = true,
         blinkInterval: TimeInterval = 60,
         idleDetectionEnabled: Bool = true,
@@ -58,8 +56,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         onboardingComplete: Bool = false,
         movementEnabled: Bool = false,
         movementInterval: TimeInterval = 3600,
-        movementDuration: TimeInterval = 120,
-        movementActivity: MovementActivity = .squats
+        movementDuration: TimeInterval = 60,
+        movementActivity: MovementActivity = .squats,
+        randomizeMovement: Bool = false
     ) {
         self.shortEnabled = shortEnabled
         self.shortInterval = shortInterval
@@ -76,6 +75,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.movementInterval = movementInterval
         self.movementDuration = movementDuration
         self.movementActivity = movementActivity
+        self.randomizeMovement = randomizeMovement
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -83,7 +83,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case longEnabled, longInterval, longDuration
         case blinkEnabled, blinkInterval
         case idleDetectionEnabled, completionSoundEnabled, onboardingComplete
-        case movementEnabled, movementInterval, movementDuration, movementActivity
+        case movementEnabled, movementInterval, movementDuration, movementActivity, randomizeMovement
     }
 
     /// Missing movement fields use the recommended defaults for saved-state compatibility;
@@ -107,7 +107,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
             movementEnabled: try container.decodeIfPresent(Bool.self, forKey: .movementEnabled) ?? defaults.movementEnabled,
             movementInterval: try container.decodeIfPresent(TimeInterval.self, forKey: .movementInterval) ?? defaults.movementInterval,
             movementDuration: try container.decodeIfPresent(TimeInterval.self, forKey: .movementDuration) ?? defaults.movementDuration,
-            movementActivity: try container.decodeIfPresent(MovementActivity.self, forKey: .movementActivity) ?? defaults.movementActivity
+            movementActivity: try container.decodeIfPresent(MovementActivity.self, forKey: .movementActivity) ?? defaults.movementActivity,
+            randomizeMovement: try container.decodeIfPresent(Bool.self, forKey: .randomizeMovement) ?? false
         )
     }
 

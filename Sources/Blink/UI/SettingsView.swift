@@ -49,6 +49,7 @@ struct DraftError: LocalizedError {
 struct SettingsView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var editor: SettingsEditor
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -94,6 +95,8 @@ struct SettingsView: View {
                                 Text("Counts screen time. Pauses while you’re away or on a break.")
                                     .font(.system(size: 11)).foregroundStyle(.secondary)
                                 Divider()
+                                Toggle("Choose a random movement for each break", isOn: $editor.draft.settings.randomizeMovement)
+                                    .toggleStyle(.checkbox)
                                 Picker("My movement", selection: Binding(
                                     get: { editor.draft.settings.movementActivity.rawValue },
                                     set: { if let activity = MovementActivity(rawValue: $0) { editor.draft.settings.movementActivity = activity } }
@@ -102,6 +105,7 @@ struct SettingsView: View {
                                         Text(activity.label).tag(activity.rawValue)
                                     }
                                 }.pickerStyle(.menu).controlSize(.large).frame(maxWidth: 330, alignment: .leading)
+                                    .disabled(editor.draft.settings.randomizeMovement)
                                     .accessibilityLabel("Movement suggestion")
                                 Text("Choose what feels comfortable. Repetitions aren’t tracked.")
                                     .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -115,7 +119,7 @@ struct SettingsView: View {
                                 timingField("Every", text: $editor.draft.longInterval, unit: "minutes", label: "Long break interval in minutes")
                                 timingField("For", text: $editor.draft.longDuration, unit: "minutes", label: "Long break duration in minutes")
                             }.disabled(!editor.draft.settings.longEnabled)
-                            Text("Recommended: 120 minutes → at least 15 minutes away.").font(.system(size: 10)).foregroundStyle(.secondary)
+                            Text("Default: 120 minutes → 1 minute away.").font(.system(size: 10)).foregroundStyle(.secondary)
                         }
                     }
                     Card(padding: 17) {
@@ -169,16 +173,22 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 16) {
                     Button {
-                        if model.saveSettings(AppSettings()) {
-                            editor.didSave(model.snapshot.settings)
-                        }
+                        apply(AppSettings())
                     } label: { Text("Restore recommended defaults").actionTarget() }
                         .buttonStyle(.bordered)
                     Spacer()
-                    Button(action: save) { Text("Save settings").actionTarget() }
-                        .buttonStyle(.borderedProminent).keyboardShortcut("s", modifiers: .command)
+                    Button(action: save) {
+                        ZStack {
+                            Text("Save settings").opacity(editor.saved ? 0 : 1)
+                            Label("Saved", systemImage: "checkmark").opacity(editor.saved ? 1 : 0)
+                        }
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: editor.saved)
+                        .actionTarget()
+                    }
+                    .accessibilityLabel("Save settings")
+                    .buttonStyle(.borderedProminent).keyboardShortcut("s", modifiers: .command)
                 }.controlSize(.large).font(.system(size: 12))
-                Text(editor.saved ? "Saved" : editor.hasUnsavedChanges
+                Text(editor.hasUnsavedChanges
                      ? "Unsaved changes · kept until Blink quits."
                      : "Timing changes restart affected timers.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -213,8 +223,16 @@ struct SettingsView: View {
 
     private func save() {
         do {
-            if model.saveSettings(try editor.draft.validated()) { editor.didSave(model.snapshot.settings) }
+            apply(try editor.draft.validated())
         } catch { model.errorMessage = error.localizedDescription }
+    }
+
+    private func apply(_ settings: AppSettings) {
+        if model.saveSettings(settings) {
+            editor.didSave(model.snapshot.settings)
+        } else {
+            editor.clearConfirmation()
+        }
     }
 }
 

@@ -32,7 +32,7 @@ struct BlinkCueTests {
 
     @Test("Cues are suppressed during a break and discarded, not queued")
     func suppressedDuringBreak() {
-        var harness = Harness()
+        var harness = Harness(settings: AppSettings(longDuration: 900))
         harness.work(1200)
         harness.startBreak(.long)
         _ = harness.drain()

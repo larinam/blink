@@ -37,6 +37,41 @@ struct SettingsSessionTests {
         #expect(!editor.saved)
     }
 
+    @Test("Save feedback fades without changing the saved baseline")
+    func confirmationExpires() async throws {
+        let editor = SettingsEditor(settings: AppSettings())
+        editor.didSave(AppSettings(shortInterval: 1800))
+        #expect(editor.saved)
+        try await Task.sleep(for: .milliseconds(2200))
+        #expect(!editor.saved)
+        #expect(!editor.hasUnsavedChanges)
+    }
+
+    @Test("Only a successful write applies settings and announces the save")
+    func saveFeedbackRequiresWrite() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = StateStore(directory: directory)
+        var spoken: [String] = []
+        let model = AppModel(store: store, announcements: ReminderAnnouncer { spoken.append($0) })
+        defer { model.stop() }
+        let original = model.snapshot.settings
+        var edited = original
+        edited.shortInterval = 1800
+        // Block directory creation with a regular file.
+        try Data().write(to: directory)
+        #expect(!model.saveSettings(edited))
+        #expect(model.errorMessage != nil)
+        #expect(model.snapshot.settings == original)
+        #expect(spoken.isEmpty)
+        try FileManager.default.removeItem(at: directory)
+        model.errorMessage = nil
+        #expect(model.saveSettings(edited))
+        #expect(try store.load() != nil)
+        #expect(model.snapshot.settings == edited)
+        #expect(spoken == ["Settings saved."])
+    }
+
     @Test("External settings updates refresh clean drafts and preserve dirty drafts")
     func synchronizeWithoutDataLoss() {
         let editor = SettingsEditor(settings: AppSettings())

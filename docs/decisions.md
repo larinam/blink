@@ -48,9 +48,9 @@ Variation keeps a repeated cue from becoming easy to ignore; it is presentation-
 
 ## D11 — Add movement as an optional counted-time schedule
 
-Movement is a third, optional break between eye and long breaks. When enabled, its starting preferences are 60 counted minutes, two minutes away, and a suggestion of 10 squats; users can choose another movement. Explicitly saved activity choices are preserved. These are habit preferences, with no repetition measurement or exercise-completion claim. Keep timer-based completion and End break, without a separate Done action.
+Movement is a third, optional break between eye and long breaks. When enabled, its starting preferences are 60 counted minutes, one minute away, and a suggestion of 10 squats; users can choose another movement. Explicitly saved activity choices are preserved. These are habit preferences, with no repetition measurement or exercise-completion claim. Keep timer-based completion and End break, without a separate Done action.
 
-Movement follows D3's priority and completion rules and D5's absence credit. Its completion preserves long-break progress because two minutes away is not the longer rest. Its five-minute absence reset is scheduling credit, not verified exercise, and natural absence adds no guided completions. Activity-only edits preserve schedule progress.
+Movement follows D3's priority and completion rules and D5's absence credit. Its completion preserves long-break progress regardless of duration. Its five-minute absence reset is scheduling credit, not verified exercise, and natural absence adds no guided completions. Activity-only edits preserve schedule progress.
 
 Preserve D6's protection of saved data: decode older version-1 states with movement disabled and fresh movement fields, while retaining all previously required data, onboarding, timers, and counters. Movement UI uses the native control targets and compact prompt of the other breaks, a green accent, the 42% click-through dimmer, a small visible countdown, the optional completion chime, and the same manual and quiet actions. See [R8](requirements.md#functional-requirements) and [interface behavior](interface.md#prompts-breaks-and-previews).
 

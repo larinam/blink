@@ -12,6 +12,7 @@ public enum BreakKind: String, Codable, CaseIterable, Sendable, Equatable {
 /// counts repetitions, and the choice does not affect scheduling. Raw values are persisted.
 public enum MovementActivity: String, Codable, CaseIterable, Sendable, Equatable {
     case sitUps
+    case pushUps
     case squats
     case walk
     case stretch

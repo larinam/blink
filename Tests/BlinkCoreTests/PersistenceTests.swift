@@ -32,7 +32,7 @@ struct PersistenceTests {
     func activeBreakResumesWithSavedRemaining() throws {
         var harness = Harness()
         harness.startBreak(.long)
-        harness.work(892)
+        harness.work(52)
         #expect(harness.snapshot.activeBreak?.remaining == 8)
 
         let restored = try roundTrip(harness.engine.state)
@@ -104,7 +104,7 @@ struct PersistenceTests {
 
     @Test("A break that ran out before midnight is not counted as completed today")
     func completionBeforeMidnightIsNotCountedToday() {
-        var harness = Harness(start: Harness.date(year: 2026, month: 9, day: 10, hour: 23, minute: 0))
+        var harness = Harness(settings: AppSettings(longDuration: 900), start: Harness.date(year: 2026, month: 9, day: 10, hour: 23, minute: 0))
         harness.startBreak(.long)
         harness.work(60)
         // The Mac sleeps at 23:01 and wakes at 08:00; the timer ran out at 23:15.

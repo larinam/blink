@@ -6,9 +6,10 @@ import Combine
 @MainActor
 final class SettingsEditor: ObservableObject {
     @Published var draft: SettingsDraft {
-        didSet { if draft != oldValue { saved = false } }
+        didSet { if draft != oldValue { clearConfirmation() } }
     }
     @Published private(set) var saved = false
+    private var confirmation: Task<Void, Never>?
     private var baseline: SettingsDraft
 
     var hasUnsavedChanges: Bool { draft != baseline }
@@ -22,7 +23,17 @@ final class SettingsEditor: ObservableObject {
     func didSave(_ settings: AppSettings) {
         baseline = SettingsDraft(settings)
         draft = baseline
+        confirmation?.cancel()
         saved = true
+        confirmation = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            self?.saved = false
+        }
+    }
+
+    func clearConfirmation() {
+        confirmation?.cancel()
+        saved = false
     }
 
     func synchronize(_ settings: AppSettings) {

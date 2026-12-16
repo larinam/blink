@@ -85,7 +85,7 @@ struct SimultaneousStateTests {
 
     @Test("A break running while the screen locks and then the session sleeps still completes once")
     func breakThroughLockThenSleep() {
-        var harness = Harness()
+        var harness = Harness(settings: AppSettings(longDuration: 900))
         harness.startBreak(.long)
         harness.work(100)
         harness.locked(200)
@@ -125,7 +125,7 @@ struct SimultaneousStateTests {
         harness.startBreak(.short)
 
         #expect(harness.snapshot.activeBreak?.kind == .long)
-        #expect(harness.snapshot.activeBreak?.remaining == 890)
+        #expect(harness.snapshot.activeBreak?.remaining == 50)
     }
 
     @Test("Resuming when not in quiet mode does nothing")

@@ -60,7 +60,7 @@ struct ReviewRegressionTests {
 
     @Test("A break outlasting a short sleep chimes once the Mac is awake again")
     func chimeFiresWhenTimerOutlastsTheSleep() {
-        var harness = Harness()
+        var harness = Harness(settings: AppSettings(longDuration: 900))
         harness.startBreak(.long)
         harness.work(60)
         // A minute of work and a minute of sleep leave 780 seconds of the 900-second break.

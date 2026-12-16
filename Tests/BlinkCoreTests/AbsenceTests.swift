@@ -137,7 +137,7 @@ struct AbsenceTests {
 
     @Test("A finished long break is not immediately rewound by the idle it caused")
     func completedBreakIsNotRewoundByIdle() {
-        var harness = Harness()
+        var harness = Harness(settings: AppSettings(longDuration: 900))
         harness.startBreak(.long)
         harness.sitIdle(900)
 

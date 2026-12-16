@@ -24,6 +24,8 @@ final class ReminderAnnouncer {
         if let kind { speak("Your \(kind.title.lowercased()) is ready. \(openHint) Choose Start, Snooze, or Skip.") }
     }
 
+    func settingsSaved() { speak("Settings saved.") }
+
     func completed(_ kind: BreakKind, unavailable: Bool) {
         // Quiet mode still permits explicitly started breaks and their chime.
         // Give VoiceOver the same completion signal for those voluntary breaks.

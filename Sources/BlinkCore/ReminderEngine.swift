@@ -2,7 +2,7 @@ import Foundation
 
 /// The scheduling engine.
 ///
-/// Pure by construction: it imports Foundation only, never reads a clock, never starts a
+/// The engine accepts a movement picker, never reads a clock, never starts a
 /// timer and never touches disk. Every instant and duration is supplied by the adapter,
 /// which makes the whole of the requirements' scheduling behaviour reproducible in tests.
 ///
@@ -19,16 +19,22 @@ import Foundation
 public struct ReminderEngine: Sendable {
     public private(set) var state: EngineState
     private let calendar: Calendar
+    private let pickMovement: @Sendable () -> MovementActivity
 
     /// Restores saved progress. Time while the app was closed is neither counted screen
     /// time nor credited rest: nothing accrues for the gap, and a break that was running
     /// at quit resumes with exactly the remaining duration it had, its countdown starting
     /// again only now that the process is running.
-    public init(state: EngineState = EngineState(), now: Date = Date(), calendar: Calendar = .current) {
+    public init(
+        state: EngineState = EngineState(), now: Date = Date(), calendar: Calendar = .current,
+        pickMovement: @escaping @Sendable () -> MovementActivity = { MovementActivity.allCases.randomElement() ?? .squats }
+    ) {
+        self.pickMovement = pickMovement
         self.state = state
         self.calendar = calendar
         // Decoded state is not trusted to be meaningful, only to be well-formed.
         self.state.normalize(now: now, calendar: calendar)
+        prepareMovement()
         self.state.absence = nil
         self.state.countedSinceLastInput = 0
         // Launch is a resume: give an already-overdue prompt the same settling time as one
@@ -43,6 +49,7 @@ public struct ReminderEngine: Sendable {
     public var snapshot: EngineSnapshot {
         EngineSnapshot(
             settings: state.settings,
+            randomMovement: state.randomMovement,
             summary: state.summary,
             status: status,
             shortRemaining: state.short.remaining,
@@ -159,6 +166,7 @@ public struct ReminderEngine: Sendable {
         state.dueBreak = nil
         state.absence = nil
         state.activeBreak = ActiveBreak(kind: kind, remaining: state.settings.duration(for: kind))
+        prepareMovement()
     }
 
     /// Defers the pending occurrence by five minutes of counted screen time — not wall
@@ -230,6 +238,7 @@ public struct ReminderEngine: Sendable {
         if incoming.scheduleChanged(.short, from: previous) { restartSchedule(for: .short) }
         if incoming.scheduleChanged(.long, from: previous) { restartSchedule(for: .long) }
         if incoming.scheduleChanged(.movement, from: previous) { restartSchedule(for: .movement) }
+        prepareMovement()
         if incoming.blinkScheduleChanged(from: previous) { state.blink.restart(interval: incoming.blinkInterval) }
     }
 
@@ -239,7 +248,7 @@ public struct ReminderEngine: Sendable {
         state.settings.onboardingComplete = true
         state.short.restart(interval: state.settings.shortInterval)
         state.long.restart(interval: state.settings.longInterval)
-        state.movement.restart(interval: state.settings.movementInterval)
+        restartSchedule(for: .movement)
         state.blink.restart(interval: state.settings.blinkInterval)
         state.dueBreak = nil
         state.activeBreak = nil
@@ -250,6 +259,16 @@ public struct ReminderEngine: Sendable {
     }
 
     // MARK: - Breaks
+
+    private mutating func prepareMovement() {
+        guard state.settings.randomizeMovement else {
+            state.randomMovement = nil
+            return
+        }
+        if state.randomMovement == nil, state.dueBreak == .movement || state.activeBreak?.kind == .movement {
+            state.randomMovement = pickMovement()
+        }
+    }
 
     /// Retires a break whose timer ran out inside this tick's window.
     private mutating func completeBreak(
@@ -284,8 +303,7 @@ public struct ReminderEngine: Sendable {
             restartSchedule(for: .long)
             restartSchedule(for: .movement)
         case .movement:
-            // Time away from the screen rests the eyes too. The long schedule is only paused:
-            // two minutes is not the longer rest.
+            // Movement also rests the eyes and leaves long-break progress intact.
             restartSchedule(for: .short)
             restartSchedule(for: .movement)
         }
@@ -308,7 +326,9 @@ public struct ReminderEngine: Sendable {
         switch kind {
         case .short: state.short.restart(interval: state.settings.shortInterval)
         case .long: state.long.restart(interval: state.settings.longInterval)
-        case .movement: state.movement.restart(interval: state.settings.movementInterval)
+        case .movement:
+            state.movement.restart(interval: state.settings.movementInterval)
+            if state.activeBreak?.kind != .movement { state.randomMovement = nil }
         }
         if state.dueBreak == kind { state.dueBreak = nil }
     }
@@ -399,6 +419,7 @@ public struct ReminderEngine: Sendable {
         } else if movementDue && state.dueBreak != .long {
             if shortDue || state.dueBreak == .short { restartSchedule(for: .short) }
             state.dueBreak = .movement
+            prepareMovement()
         } else if shortDue && state.dueBreak == nil {
             state.dueBreak = .short
         }

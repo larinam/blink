@@ -63,7 +63,7 @@ struct InvalidStateTests {
 
         #expect(subject.snapshot.settings.shortInterval == 1200)
         #expect(subject.snapshot.settings.blinkInterval == 60)
-        #expect(subject.snapshot.settings.longDuration == 900)
+        #expect(subject.snapshot.settings.longDuration == 60)
         // Repair leaves untouched fields alone, and the result is valid.
         #expect(throws: Never.self) { try subject.snapshot.settings.validated() }
     }

@@ -92,6 +92,8 @@ public struct EngineState: Codable, Equatable, Sendable {
     /// periods and absences so it can be presented once, never replayed as a backlog.
     var dueBreak: BreakKind?
     var activeBreak: ActiveBreak?
+    /// One suggestion per movement occurrence, retained across snooze and relaunch.
+    var randomMovement: MovementActivity?
     var quietActive: Bool
     var quietUntil: Date?
     var graceRemaining: TimeInterval
@@ -187,7 +189,7 @@ public struct EngineState: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case settings, summary, short, long, movement, blink, dueBreak, activeBreak
+        case settings, summary, short, long, movement, blink, dueBreak, activeBreak, randomMovement
         case quietActive, quietUntil, graceRemaining, absence, countedSinceLastInput
     }
 
@@ -204,6 +206,7 @@ public struct EngineState: Codable, Equatable, Sendable {
         blink = try container.decode(Schedule.self, forKey: .blink)
         dueBreak = try container.decodeIfPresent(BreakKind.self, forKey: .dueBreak)
         activeBreak = try container.decodeIfPresent(ActiveBreak.self, forKey: .activeBreak)
+        randomMovement = try container.decodeIfPresent(MovementActivity.self, forKey: .randomMovement)
         quietActive = try container.decode(Bool.self, forKey: .quietActive)
         quietUntil = try container.decodeIfPresent(Date.self, forKey: .quietUntil)
         graceRemaining = try container.decode(TimeInterval.self, forKey: .graceRemaining)

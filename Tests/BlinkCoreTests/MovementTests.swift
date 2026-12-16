@@ -29,7 +29,7 @@ struct MovementTests {
         let defaults = AppSettings()
         #expect(!defaults.movementEnabled)
         #expect(defaults.movementInterval == 3600)
-        #expect(defaults.movementDuration == 120)
+        #expect(defaults.movementDuration == 60)
         #expect(defaults.movementActivity == .squats)
 
         var harness = Harness()
@@ -188,7 +188,7 @@ struct MovementTests {
         var harness = Harness(settings: onDefaults())
         harness.work(100)
         harness.startBreak(.movement)
-        #expect(harness.snapshot.activeBreak == ActiveBreak(kind: .movement, remaining: 120))
+        #expect(harness.snapshot.activeBreak == ActiveBreak(kind: .movement, remaining: 60))
         #expect(harness.snapshot.status == .onBreak)
     }
 
@@ -335,7 +335,7 @@ struct MovementTests {
 
         let repaired = settings.repaired()
         #expect(repaired.movementInterval == 3600)
-        #expect(repaired.movementDuration == 120)
+        #expect(repaired.movementDuration == 60)
         #expect(repaired.movementEnabled)
     }
 
@@ -349,6 +349,51 @@ struct MovementTests {
         #expect(restored.onboardingComplete)
     }
 
+    @Test("A random suggestion survives snooze, start and relaunch until the break ends")
+    func randomSuggestionLifetime() throws {
+        var settings = moving(short: 500, movement: 20)
+        settings.randomizeMovement = true
+        var harness = Harness(settings: settings)
+        harness.engine = ReminderEngine(state: harness.engine.state, now: harness.now, calendar: Harness.calendar,
+                                        pickMovement: { .pushUps })
+        harness.work(20)
+        #expect(harness.snapshot.pendingBreak == .movement)
+        #expect(harness.snapshot.presentationSettings.movementActivity == .pushUps)
+        #expect(harness.snapshot.settings.movementActivity == .squats)
+        harness.snooze()
+        let data = try JSONEncoder().encode(harness.engine.state)
+        let saved = try JSONDecoder().decode(EngineState.self, from: data)
+        harness.engine = ReminderEngine(state: saved, now: harness.now, calendar: Harness.calendar,
+                                        pickMovement: { .walk })
+        harness.work(300)
+        #expect(harness.snapshot.pendingBreak == .movement)
+        #expect(harness.snapshot.randomMovement == .pushUps)
+        harness.startBreak(.movement)
+        harness.work(5)
+        #expect(harness.snapshot.presentationSettings.movementActivity == .pushUps)
+        harness.work(5)
+        #expect(harness.snapshot.randomMovement == nil)
+        harness.startBreak(.movement)
+        #expect(harness.snapshot.randomMovement == .walk)
+    }
+
+    @Test("Random selection keeps the fixed preference and schedule progress")
+    func toggleRandomMovement() throws {
+        var settings = moving()
+        settings.movementActivity = .sitUps
+        var harness = Harness(settings: settings)
+        harness.work(120)
+        settings.randomizeMovement = true
+        try harness.updateSettings(settings)
+        #expect(harness.snapshot.randomMovement != nil)
+        #expect(harness.snapshot.pendingBreak == .movement)
+        settings.randomizeMovement = false
+        try harness.updateSettings(settings)
+        #expect(harness.snapshot.pendingBreak == .movement)
+        #expect(harness.snapshot.randomMovement == nil)
+        #expect(harness.snapshot.presentationSettings.movementActivity == .sitUps)
+    }
+
     // MARK: - Persistence
 
     /// Removes the keys that builds before movement breaks never wrote.
@@ -356,7 +401,7 @@ struct MovementTests {
         var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any])
         object.removeValue(forKey: "movement")
         var settings = try #require(object["settings"] as? [String: Any])
-        for key in ["movementEnabled", "movementInterval", "movementDuration", "movementActivity"] {
+        for key in ["movementEnabled", "movementInterval", "movementDuration", "movementActivity", "randomizeMovement"] {
             settings.removeValue(forKey: key)
         }
         object["settings"] = settings
@@ -383,6 +428,7 @@ struct MovementTests {
         let decoded = try JSONDecoder().decode(EngineState.self, from: legacyJSON(harness.engine.state))
         #expect(!decoded.settings.movementEnabled)
         #expect(decoded.settings.movementActivity == .squats)
+        #expect(!decoded.settings.randomizeMovement)
         #expect(decoded.settings.onboardingComplete)
         #expect(decoded.summary.shortCompleted == 1)
         #expect(decoded.summary.movementCompleted == 0)
@@ -411,10 +457,11 @@ struct MovementTests {
         #expect(throws: DecodingError.self) { try JSONDecoder().decode(EngineState.self, from: missingSummary) }
     }
 
-    @Test("A running movement break and its settings survive a relaunch")
-    func roundTrip() throws {
+    @Test("A running movement break and its settings survive a relaunch", arguments: MovementActivity.allCases)
+    func roundTrip(activity: MovementActivity) throws {
         var settings = onDefaults()
-        settings.movementActivity = .sitUps
+        settings.movementActivity = activity
+        settings.movementDuration = 120
         var harness = Harness(settings: settings)
         harness.startBreak(.movement)
         harness.work(30)
@@ -425,7 +472,7 @@ struct MovementTests {
 
         var relaunched = Harness(resuming: restored, at: harness.now.addingTimeInterval(600))
         #expect(relaunched.snapshot.activeBreak == ActiveBreak(kind: .movement, remaining: 90))
-        #expect(relaunched.snapshot.settings.movementActivity == .sitUps)
+        #expect(relaunched.snapshot.settings.movementActivity == activity)
         relaunched.work(90)
         #expect(relaunched.snapshot.summary.movementCompleted == 1)
     }
@@ -443,7 +490,7 @@ struct MovementTests {
         let engine = ReminderEngine(state: state, now: Harness.start, calendar: Harness.calendar)
         #expect(engine.state.movement == Schedule(target: 3600))
         #expect(engine.snapshot.summary.movementCompleted == 0)
-        #expect(engine.snapshot.activeBreak == ActiveBreak(kind: .movement, remaining: 120))
+        #expect(engine.snapshot.activeBreak == ActiveBreak(kind: .movement, remaining: 60))
 
         var disabled = state
         disabled.settings.movementEnabled = false

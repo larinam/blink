@@ -4,13 +4,13 @@ import Testing
 
 @Suite("Settings")
 struct SettingsTests {
-    @Test("Defaults match the published guidance")
-    func defaultsMatchGuidance() {
+    @Test("Default reminder timings")
+    func defaultReminderTimings() {
         let settings = AppSettings()
         #expect(settings.shortInterval == 20 * 60)
         #expect(settings.shortDuration == 20)
         #expect(settings.longInterval == 120 * 60)
-        #expect(settings.longDuration == 15 * 60)
+        #expect(settings.longDuration == 60)
         #expect(settings.blinkInterval == 60)
     }
 

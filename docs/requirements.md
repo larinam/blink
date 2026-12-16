@@ -28,12 +28,12 @@ Blink uses scheduled reminders, gentle overlays, and local storage. Its interact
 
 **R3 — Longer breaks**
 
-- Default: request a **15-minute break after 120 minutes of counted screen time**.
+- Default: request a **one-minute break after 120 minutes of counted screen time**.
 - Short breaks pause the long-break timer but do not reset it.
 - Use the same prompt and countdown interaction as short breaks, with guidance to step away from screens.
 - A completed long break resets all three break schedules.
 
-These defaults follow [AOA guidance](https://www.aoa.org/healthy-eyes/eye-and-vision-conditions/computer-vision-syndrome). Present them as supportive habits, without promising prevention or treatment of eye conditions.
+Present these defaults as supportive habits, without promising prevention or treatment of eye conditions.
 
 **R4 — Blink reminders**
 
@@ -79,7 +79,7 @@ These defaults follow [AOA guidance](https://www.aoa.org/healthy-eyes/eye-and-vi
 **R8 — Optional movement breaks**
 
 - Default off until enabled, including when loading saved state that has no movement settings. Preserve onboarding, existing settings, timer progress, and counters.
-- When enabled: invite a movement break after 60 counted screen minutes, with a configurable two-minute period away from screens. Suggest 10 squats; allow sit-ups, walking, stretching, or simply stepping away instead. Activity and duration are user preferences.
+- When enabled: invite a movement break after 60 counted screen minutes, with a configurable one-minute period away from screens. Suggest 10 squats; allow push-ups, sit-ups, walking, stretching, or simply stepping away instead. Activity and duration are user preferences.
 - Use the existing nonblocking Start / Snooze 5 minutes / Skip prompt. Start dims displays with static guidance, a small visible timer, optional completion chime, and End break / Escape.
 - Changing only the activity does not restart the schedule. Movement completion resets movement and eye schedules while preserving long-break progress. Repetitions are never measured or counted, and there is no separate Done action.
 
