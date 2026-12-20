@@ -55,6 +55,7 @@ struct FeedbackView: View {
             }
             Text("Blink attaches no data and sends nothing automatically. You choose what to write and send.")
                 .font(.system(size: 12)).foregroundStyle(.secondary).lineSpacing(3)
+            Link("Privacy policy", destination: URL(string: "https://github.com/larinam/blink/blob/main/PRIVACY.md")!)
             Spacer(minLength: 0)
         }
     }

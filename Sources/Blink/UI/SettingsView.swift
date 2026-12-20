@@ -1,3 +1,5 @@
+import AppKit
+import UniformTypeIdentifiers
 import BlinkCore
 import SwiftUI
 
@@ -157,6 +159,12 @@ struct SettingsView: View {
                             }
                         }.toggleStyle(.switch).controlSize(.large)
                     }
+                    if Bundle.main.object(forInfoDictionaryKey: "BlinkStoreBuild") as? Bool == true {
+                        Button("Import settings…") { importSettings() }
+                            .disabled(editor.hasUnsavedChanges || model.needsStorageReset)
+                        Text("Choose state.json from a previous Blink installation. Review your preferences here, then save to apply them.")
+                            .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                     Text("Settings and today’s summary stay on this Mac. No camera, microphone, screen recording, account, or telemetry.")
                         .font(.system(size: 11)).foregroundStyle(.secondary).lineSpacing(3)
                     Text(model.globalShortcutAvailable
@@ -195,6 +203,20 @@ struct SettingsView: View {
             }.padding(.horizontal, 26).padding(.vertical, 17)
         }
         .onChange(of: model.snapshot.settings) { _, settings in editor.synchronize(settings) }
+    }
+
+    private func importSettings() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.message = "For a direct download, press ⇧⌘G and enter ~/Library/Application Support/Blink/ to find state.json."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            var settings = try StateStore.importedSettings(from: url)
+            settings.onboardingComplete = model.snapshot.settings.onboardingComplete
+            editor.draft = SettingsDraft(settings)
+        } catch {
+            model.errorMessage = "Couldn’t import preferences. Choose a valid Blink state.json file."
+        }
     }
 
     private func reminderHeader(_ title: String, subtitle: String, enabled: Binding<Bool>, previewAllowed: Bool = true, preview: @escaping () -> Void) -> some View {
