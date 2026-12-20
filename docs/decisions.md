@@ -54,11 +54,11 @@ Movement follows D3's priority and completion rules and D5's absence credit. Its
 
 Preserve D6's protection of saved data: decode older version-1 states with movement disabled and fresh movement fields, while retaining all previously required data, onboarding, timers, and counters. Movement UI uses the native control targets and compact prompt of the other breaks, a green accent, the 42% click-through dimmer, a small visible countdown, the optional completion chime, and the same manual and quiet actions. See [R8](requirements.md#functional-requirements) and [interface behavior](interface.md#prompts-breaks-and-previews).
 
-## D12 — Ship preview downloads without an Apple developer membership
+## D12 — Require notarization for GitHub downloads
 
-Use the existing ad-hoc signature to distribute Apple silicon ZIP packages through GitHub Releases. Include the MIT license, checksum, and explicit first-launch guidance. The signature verifies bundle integrity but does not establish an Apple-verified developer identity, and the app is not notarized. Preserve the operating system's per-app approval flow; do not instruct recipients to disable Gatekeeper globally.
+Sign GitHub downloads with Developer ID, staple the Apple notarization ticket and verify the extracted app before publication. Keep the ad hoc path for local tests. Include the MIT license, a checksum and installation guidance appropriate to each signature.
 
-Build every package from a fresh bundle stamped with its channel, bundle version and source commit, and verify the extracted app before upload. Successful app-affecting `main` pushes replace one rolling Development pre-release that is never marked Latest; a version tag publishes a fixed numbered release marked Latest whose assets are never replaced. Because numbered releases publish immediately, review the download experience on a Development build first. Developer ID signing and notarization can be added when program membership is available. See [release downloads](releases.md).
+The owner reviews the commit before signing and public distribution. Approved app changes on `main` replace the rolling Development preview. Version tags produce fixed numbered releases marked Latest. See [release downloads](releases.md).
 
 ## D13 — Protect process ownership and retain editor intent
 

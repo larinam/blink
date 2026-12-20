@@ -122,4 +122,4 @@ Blink is English-only, displays both metric and imperial guidance, and is intend
 
 Camera tracking, strict enforcement, automatic meeting detection, app exclusions, system Focus integration, weekly trends, cloud sync, and payments are deferred. No public API or external integration is required.
 
-Preview app downloads are packaged for GitHub Releases with an ad-hoc signature, a SHA-256 checksum, and explicit first-launch instructions. Apple Developer Program membership is not required for this distribution path. Developer ID signing and Apple notarization are deferred; recipients must approve an unidentified app where macOS policy permits. See [release downloads](releases.md).
+GitHub downloads require owner approval, Developer ID signing, a stapled Apple notarization ticket, a verified SHA-256 checksum and installation instructions. Local builds support ad hoc signatures. See [release downloads](releases.md).

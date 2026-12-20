@@ -8,9 +8,9 @@ Blink is a dependency-free Swift package targeting macOS 26. The bundle script b
 
 `Packaging/Info.plist` supplies app bundle metadata to `scripts/build.sh`. The standalone Swift programs in `Tools/` generate the icon and run the native animation probe; they are compiled or interpreted by the scripts, independently of the package targets.
 
-`scripts/package-release.sh` assembles a fresh bundle stamped with its channel, bundle version and source commit, renders `Packaging/INSTALL.md`, and verifies the ZIP, checksum and `build-info.json`. The tag-triggered `.github/workflows/release.yml` runs default tests and publishes a fixed numbered release from those artifacts. See [release downloads](releases.md) for the ad-hoc signing and first-launch limits.
+The [release workflows](releases.md) share a protected macOS job that runs `scripts/package-release.sh` to build a fresh stamped bundle, sign it, notarize it and verify the final ZIP. Only separate publisher jobs can write releases.
 
-`.github/workflows/ci.yml` runs default tests and the release bundle build for pull requests targeting `main` and pushes to `main`. Its **Test and build** job uses read-only repository access and no secrets. On `main`, `scripts/development-changes.sh` decides whether app-affecting paths changed since the `development` tag; if so, a separate write-scoped job publishes the rolling Development pre-release. See [continuous integration](development.md#continuous-integration).
+The [CI workflow](../.github/workflows/ci.yml) tests pull requests and pushes to `main` without secrets. On `main`, `scripts/development-changes.sh` compares app-affecting paths with the `development` tag to decide whether to request approval for a new preview.
 
 | Area | Responsibility | Source |
 | --- | --- | --- |

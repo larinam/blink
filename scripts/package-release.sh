@@ -7,6 +7,10 @@ usage() {
     echo "       scripts/package-release.sh --development <run>.<attempt> <full-source-sha>" >&2
     exit 2
 }
+mode=local
+case "${1:-}" in
+    --prepare|--notarize) mode="$1"; shift ;;
+esac
 channel=release
 if [[ "${1:-}" == "--development" ]]; then
     [[ $# -eq 3 ]] || usage
@@ -52,7 +56,7 @@ if [[ $channel == development ]]; then
     checksum="SHA256SUMS-development.${bundle_version}-${short}.txt"
     output_dir="$PWD/build/releases/development"
     title="Blink $version development build $bundle_version ($short)"
-    note="This Development build was produced automatically from the \`main\` branch after its default tests passed. The next Development build replaces it, and it can be less stable than a numbered release."
+    note="This Development build was built from the \`main\` branch after its default tests passed. The next Development build replaces it, and it can be less stable than a numbered release."
     build_id_json="\"$build_id\""
 else
     revision="$head"
@@ -76,19 +80,47 @@ mkdir -p "$staging_root/package" "$staging_root/output" "$staging_root/verify"
 
 # Assemble into a fresh directory so an existing local app or old bundle resource
 # cannot enter the release. The normal build/Blink.app is left untouched.
-BLINK_BUILD_DIR="$staging_root/products" BLINK_BUNDLE_VERSION="$bundle_version" BLINK_CHANNEL="$channel" \
-    BLINK_SOURCE_REVISION="$revision" scripts/build.sh release
-bundle="$staging_root/products/Blink.app"
+products="$staging_root/products"
+if [[ "$mode" != local ]]; then
+    products="$PWD/build/signing"
+fi
+if [[ "$mode" != --notarize ]]; then
+    [[ ! -e "$products" ]] || { echo "Build directory already exists" >&2; exit 3; }
+    BLINK_BUILD_DIR="$products" BLINK_BUNDLE_VERSION="$bundle_version" BLINK_CHANNEL="$channel" \
+        BLINK_SOURCE_REVISION="$revision" scripts/build.sh release
+fi
+bundle="$products/Blink.app"
+check_identity() {
+    local info="$1/Contents/Info.plist"
+    [[ "$(plutil -extract CFBundleIdentifier raw "$info")" == com.wellkernel.blink &&
+       "$(plutil -extract CFBundleShortVersionString raw "$info")" == "$version" &&
+       "$(plutil -extract CFBundleVersion raw "$info")" == "$bundle_version" &&
+       "$(plutil -extract BlinkChannel raw "$info")" == "$channel" &&
+       "$(plutil -extract BlinkSourceRevision raw "$info")" == "$revision" ]] ||
+        { echo "package-release: unexpected bundle identity" >&2; exit 3; }
+}
+check_identity "$bundle"
+codesign --verify --strict "$bundle"
 if [[ "$(lipo -archs "$bundle/Contents/MacOS/Blink")" != "arm64" ]]; then
     echo "package-release: expected an arm64-only executable." >&2
     exit 3
 fi
 signature="$(codesign -dvv "$bundle" 2>&1)"
 if [[ "$signature" != *"Signature=adhoc"* ]]; then
-    echo "package-release: expected the ad-hoc signature described in the installation notes." >&2
+    echo "package-release: expected a fresh ad-hoc build." >&2
     exit 3
 fi
 
+if [[ "$mode" == --prepare ]]; then
+    exit 0
+fi
+notarized=false
+template=Packaging/INSTALL-local.md
+if [[ "$mode" == --notarize ]]; then
+    scripts/notarize.sh "$bundle"
+    template=Packaging/INSTALL.md
+    notarized=true
+fi
 ditto "$bundle" "$staging_root/package/Blink.app"
 cp LICENSE "$staging_root/package/LICENSE"
 escape() { printf '%s' "$1" | sed -e 's/[\\|&]/\\&/g'; }
@@ -98,7 +130,7 @@ sed -e "s|@RELEASE_TITLE@|$(escape "$title")|g" \
     -e "s|@ARCHIVE@|$archive|g" \
     -e "s|@CHECKSUM@|$checksum|g" \
     -e "s|@SOURCE_REF@|$revision|g" \
-    Packaging/INSTALL.md > "$staging_root/package/INSTALL.md"
+    "$template" > "$staging_root/package/INSTALL.md"
 if grep -q '@[A-Z_]*@' "$staging_root/package/INSTALL.md"; then
     echo "package-release: INSTALL.md has an unrendered placeholder." >&2
     exit 3
@@ -117,12 +149,9 @@ cmp "$bundle/Contents/MacOS/Blink" "$extracted/Contents/MacOS/Blink"
 cmp LICENSE "$extracted/Contents/Resources/LICENSE"
 cmp LICENSE "$staging_root/verify/LICENSE"
 cmp "$staging_root/package/INSTALL.md" "$staging_root/verify/INSTALL.md"
-info="$extracted/Contents/Info.plist"
-if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$info")" != "$bundle_version" \
-    || "$(/usr/libexec/PlistBuddy -c 'Print :BlinkChannel' "$info")" != "$channel" \
-    || "$(/usr/libexec/PlistBuddy -c 'Print :BlinkSourceRevision' "$info")" != "$revision" ]]; then
-    echo "package-release: the packaged bundle does not carry the expected build identity." >&2
-    exit 3
+check_identity "$extracted"
+if [[ "$mode" == --notarize ]]; then
+    scripts/verify-developer-id.sh "$extracted"
 fi
 (
     cd "$staging_root/output"
@@ -132,6 +161,7 @@ fi
 cat > "$staging_root/output/build-info.json" <<JSON
 {
   "channel": "$channel",
+  "notarized": $notarized,
   "version": "$version",
   "bundle_version": "$bundle_version",
   "build_id": $build_id_json,

@@ -12,7 +12,7 @@ These guides describe the current source. [Verification](verification.md) explai
 | [Decisions](decisions.md) | Settled choices and the reasons to preserve them |
 | [Interface behavior](interface.md) | Overlays, pointer targets, blink timing, and accessibility |
 | [Development](development.md) | Build and test commands, isolated state, and observation tools |
-| [Release downloads](releases.md) | Development and numbered releases, ad-hoc-signed ZIP packages, checksums, and first-launch verification |
+| [Release downloads](releases.md) | Development and numbered releases, signing, notarization, checksums and installation |
 | [Verification](verification.md) | Verification methods, preview limitations, and open acceptance checks |
 
 Keep behavior in Requirements, structure in Architecture, rationale in Decisions, procedures in Development and Releases, and verification methods and open checks in Verification. Update the relevant page when behavior changes and link to it instead of repeating it.

@@ -25,6 +25,74 @@ SHA = "a" * 40
 OTHER_SHA = "b" * 40
 
 
+class Notarization(unittest.TestCase):
+    """Run the real submission script with local doubles for Keychain and Apple."""
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="blink-notary-test-")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+        (self.root / "scripts").mkdir()
+        (self.root / "Blink.app").mkdir()
+        self.command("security", """
+case "$1" in
+    create-keychain) touch "$4" ;;
+    find-identity) echo '1) AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "Developer ID Application: Fixture (X6ZD3Q5WS4)"' ;;
+    delete-keychain) rm "$2" ;;
+esac
+""")
+        self.command("codesign", "exit 0")
+        self.command("base64", "cat")
+        self.command("ditto", 'echo "fixture" > "$5"')
+        self.command("scripts/verify-developer-id.sh", '[[ "$2" == --before-submission ]]')
+        self.command("xcrun", """
+echo "$1 $2" >> calls
+case "$1 $2" in
+    "notarytool submit")
+        shasum -a 256 "$3" | cut -d ' ' -f 1 > digest
+        echo '{"id":"12345678-1234-1234-1234-123456789012"}' ;;
+    "notarytool wait")
+        [[ "$FAIL" != timeout ]] || exit 1
+        if [[ "$FAIL" == reject ]]; then echo '{"status":"Invalid"}'; else echo '{"status":"Accepted"}'; fi ;;
+    "notarytool log")
+        id="$3"
+        digest="$(cat digest)"
+        if [[ "$FAIL" == hash ]]; then digest=wrong; fi
+        if [[ "$FAIL" == job ]]; then id=wrong; fi
+        jq -n --arg id "$id" --arg digest "$digest" '{jobId:$id,sha256:$digest,status:"Accepted"}' ;;
+    "stapler staple") [[ "$FAIL" != staple ]] ;;
+    *) exit 2 ;;
+esac
+""")
+
+    def command(self, name, script):
+        path = (self.root if "/" in name else self.bin) / name
+        path.write_text("#!/bin/bash\nset -eu\n" + script + "\n")
+        path.chmod(0o755)
+
+    def submit(self, failure=""):
+        env = dict(PATH=f"{self.bin}:{os.environ['PATH']}", FAIL=failure, RUNNER_TEMP=str(self.root),
+                   DEVELOPER_ID_P12_BASE64="fixture", DEVELOPER_ID_P12_PASSWORD="fixture",
+                   NOTARY_KEY_BASE64="fixture", NOTARY_KEY_ID="fixture", NOTARY_ISSUER_ID="fixture")
+        if failure == "credentials":
+            del env["NOTARY_KEY_BASE64"]
+        calls = self.root / "calls"
+        calls.write_text("")
+        result = subprocess.run([str(ROOT / "scripts/notarize.sh"), "Blink.app"], env=env, cwd=self.root,
+                                capture_output=True, text=True)
+        self.assertEqual(list(self.root.glob("blink-signing.*")), [])
+        self.assertEqual(result.returncode == 0, not failure, result.stderr)
+        return calls.read_text().splitlines()
+
+    def test_only_matching_acceptance_can_staple(self):
+        self.assertEqual(self.submit(), ["notarytool submit", "notarytool wait", "notarytool log", "stapler staple"])
+        for failure in ("credentials", "timeout", "reject", "hash", "job"):
+            with self.subTest(failure=failure):
+                self.assertNotIn("stapler staple", self.submit(failure))
+        self.assertIn("stapler staple", self.submit("staple"))
+
+
 class Changes(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="blink-change-test-")
@@ -121,9 +189,9 @@ def make_package(directory, run=12, attempt=1, sha=SHA):
     version = f"3.{run}.{attempt}"
     archive = f"Blink-1.1.1-development.{version}-{sha[:12]}-macos-arm64.zip"
     checksum = f"SHA256SUMS-development.{version}-{sha[:12]}.txt"
-    info = {"channel": "development", "version": "1.1.1", "bundle_version": version,
+    info = {"channel": "development", "notarized": True, "version": "1.1.1", "bundle_version": version,
             "build_id": f"{run}.{attempt}", "source_revision": sha, "archive": archive, "checksum": checksum}
-    plist = {"CFBundleShortVersionString": "1.1.1", "CFBundleVersion": version,
+    plist = {"CFBundleIdentifier": "com.wellkernel.blink", "CFBundleShortVersionString": "1.1.1", "CFBundleVersion": version,
              "BlinkChannel": "development", "BlinkSourceRevision": sha}
     with zipfile.ZipFile(directory / archive, "w") as zipped:
         zipped.writestr("Blink.app/Contents/Info.plist", plistlib.dumps(plist))
@@ -257,6 +325,18 @@ class Publication(unittest.TestCase):
             with self.subTest(env=env):
                 service = GitHubFixture()
                 with self.assertRaises(ValueError): self.publish(service, **env)
+                self.assertEqual(service.calls, [])
+
+    def test_local_and_legacy_packages_never_reach_github(self):
+        for flag in [False, None, "true"]:
+            with self.subTest(notarized=flag):
+                info = dict(self.info, notarized=flag)
+                if flag is None:
+                    del info["notarized"]
+                (self.directory / "build-info.json").write_text(json.dumps(info))
+                service = GitHubFixture()
+                with self.assertRaises(ValueError):
+                    self.publish(service)
                 self.assertEqual(service.calls, [])
 
     def test_checksum_failure_never_calls_github(self):

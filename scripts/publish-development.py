@@ -36,6 +36,8 @@ def api(endpoint, method="GET", fields=None, missing_ok=False):
 
 def package(directory, sha, build_id):
     info = json.loads((directory / "build-info.json").read_text())
+    if info.get("notarized") is not True:
+        raise ValueError("Development publication requires a notarized build")
     if info.get("channel") != "development" or info.get("source_revision") != sha or info.get("build_id") != build_id:
         raise ValueError("Package channel, source revision or build ID does not match this workflow run")
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", info.get("version", "")):
@@ -56,7 +58,7 @@ def package(directory, sha, build_id):
         if zipped.namelist().count(entry) != 1:
             raise ValueError("ZIP must contain exactly one app Info.plist")
         bundle = plistlib.loads(zipped.read(entry))
-    expected = {"CFBundleShortVersionString": info["version"], "CFBundleVersion": info["bundle_version"],
+    expected = {"CFBundleIdentifier": "com.wellkernel.blink", "CFBundleShortVersionString": info["version"], "CFBundleVersion": info["bundle_version"],
                 "BlinkChannel": "development", "BlinkSourceRevision": sha}
     if any(bundle.get(key) != value for key, value in expected.items()):
         raise ValueError("Packaged app identity does not match its manifest")

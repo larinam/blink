@@ -22,8 +22,6 @@ jobs:
     timeout-minutes: 30
     outputs:
       development_changed: ${{ steps.changes.outputs.changed }}
-      development_artifact: ${{ steps.package.outputs.artifact }}
-      development_build_id: ${{ steps.package.outputs.build_id }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,34 +53,16 @@ jobs:
           swift test
 
       - name: Build and verify the release bundle
-        if: steps.changes.outputs.changed != 'true'
         run: scripts/build.sh release
 
-      - name: Package and verify the Development download
-        id: package
-        if: steps.changes.outputs.changed == 'true'
-        env:
-          BUILD_ID: ${{ github.run_number }}.${{ github.run_attempt }}
-          SOURCE_SHA: ${{ github.sha }}
-        run: |
-          scripts/package-release.sh --development "$BUILD_ID" "$SOURCE_SHA"
-          echo "artifact=development-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-          echo "build_id=$BUILD_ID" >> "$GITHUB_OUTPUT"
-
-      - name: Save the verified Development package
-        if: steps.changes.outputs.changed == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ steps.package.outputs.artifact }}
-          path: build/releases/development/
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
+  notarize:
+    needs: test-and-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test-and-build.outputs.development_changed == 'true'
+    uses: ./.github/workflows/notarize.yml
 
   publish-development:
     name: Publish Development download
-    needs: test-and-build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test-and-build.outputs.development_changed == 'true'
+    needs: notarize
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -99,11 +79,11 @@ jobs:
       - name: Download this run's verified package
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ needs.test-and-build.outputs.development_artifact }}
+          name: ${{ needs.notarize.outputs.artifact }}
           path: build/releases/development/
 
       - name: Publish the rolling Development prerelease
         env:
           GH_TOKEN: ${{ github.token }}
-          BLINK_BUILD_ID: ${{ needs.test-and-build.outputs.development_build_id }}
+          BLINK_BUILD_ID: ${{ needs.notarize.outputs.build_id }}
         run: python3 scripts/publish-development.py build/releases/development

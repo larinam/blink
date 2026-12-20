@@ -1,6 +1,6 @@
 # GitHub release downloads
 
-Blink's distribution path uses an ad-hoc signature and no Apple notarization. It needs no Apple Developer Program membership or signing credentials. Every download is a preview ZIP for Apple silicon and macOS 26 or later, with a SHA-256 checksum and first-launch instructions. Developer ID signing and notarization can be added later.
+The [CI workflow](../.github/workflows/ci.yml) and [numbered release workflow](../.github/workflows/release.yml) share a [protected signing job](../.github/workflows/notarize.yml). Every new GitHub download requires Developer ID signing, Apple notarization and owner approval. Existing downloads retain their original signatures until replaced.
 
 There are two channels:
 
@@ -9,11 +9,28 @@ There are two channels:
 | Development | A push to `main` that changes the app, its tests, packaging, tools, scripts or workflows | One rolling pre-release on the `development` tag, replaced by each new Development build and never marked Latest |
 | Numbered | A pushed `v<version>` tag | A fixed release for that version, marked Latest; its assets are never replaced |
 
-Documentation-only pushes run the tests but publish nothing. The checks are in the [CI workflow](../.github/workflows/ci.yml) and the [release workflow](../.github/workflows/release.yml).
+Pull requests run without signing credentials. A documentation-only push skips publication when no app changes remain since the last Development download.
+
+## Signing and approval
+
+Configure the [GitHub environment](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) `blink-signing` with the repository owner as required reviewer. Allow the owner to approve their own runs, disable administrator bypass, and allow only branch `main` and tags matching `v*`. Keep these [signing secrets](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications) in that environment alone.
+
+| Environment secret | Value |
+| --- | --- |
+| `DEVELOPER_ID_P12_BASE64` | Base64 of a password-protected PKCS#12 containing just the Developer ID Application identity for team `X6ZD3Q5WS4` |
+| `DEVELOPER_ID_P12_PASSWORD` | Password for that identity |
+| `NOTARY_KEY_BASE64` | Base64 of the Developer-role App Store Connect team key (.p8) |
+| `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | IDs for that team key |
+
+In **Actions → Review deployments**, check the exact commit, channel, workflow and scripts before approving. **Approval authorizes signing, submission to Apple and automatic public publication of this run.** Reject a stale or unexpected run. Never approve a change that could expose signing credentials.
+
+The read-only `xcode-27` signing job checks out the tested commit and builds the stamped app before the credential step. The step imports the certificate into a temporary keychain, signs with a secure timestamp and hardened runtime, then removes the keychain. It submits the signed app ZIP with `notarytool`, checks Apple's acceptance log against the submission ID and SHA-256, and staples the ticket to the app. It then builds the download with the license and [installation instructions](../Packaging/INSTALL.md). After extraction it checks the Developer ID, team, bundle identity, stapled ticket, Gatekeeper and `syspolicy_check`. Only the final files are uploaded as an artifact. A separate job with `contents: write` publishes that artifact without Apple credentials.
+
+If signing fails or Apple takes longer than 45 minutes, the workflow stops before publication. Use the logged submission ID with `notarytool info` or `notarytool log` to investigate. A new signing attempt submits a new archive and requires review. If only publication fails, retry the failed job while the verified artifact is retained (seven days). Check the existing release first, especially after an interrupted upload.
 
 ## Development downloads
 
-After **Test and build** passes on a `main` push, the workflow compares the commit with the current `development` tag. If app-affecting paths changed, it packages a Development build, and a separate job with write access publishes it. The comparison uses the last published Development build rather than only the previous push, so code from a superseded run is not skipped.
+On a `main` push, **Test and build** compares the commit with the current `development` tag. App-affecting changes trigger the approval step after tests pass. Comparing with the last published Development build catches code from a superseded run.
 
 Each Development build records its full source commit and channel in the app bundle and manifest. Its bundle version is `<build>.<run>.<attempt>`: the build number from `Packaging/Info.plist`, followed by the workflow run number and attempt. **About Blink** shows the bundle version, `Development`, and the short commit.
 
@@ -37,15 +54,15 @@ git tag -a "v$version" -m "Blink $version preview"
 git push origin "v$version"
 ```
 
-The workflow runs default tests, packages and verifies the ZIP, and publishes the release immediately with the ZIP, `SHA256SUMS.txt` and `build-info.json`. It uses GitHub's Apple silicon [`xcode-27` runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Only the release job has `contents: write`; no Apple account, signing certificate or extra repository secret is used.
+The workflow checks the tag against the app version and selected commit, then runs the default tests. After approval and verification it confirms the tag still points to the tested commit and creates a release with the ZIP, `SHA256SUMS.txt` and `build-info.json`.
 
-You can also run **Actions → Release → Run workflow** with an existing tag. The workflow checks out that tag and requires it to exist on GitHub; it never creates a tag from a moving branch. If a release for that tag already exists, creation fails without replacing it.
+For **Actions → Release → Run workflow**, select the existing tag as the workflow ref and enter the same tag as input. Selecting `main` also works if it points to that tag's commit. The workflow never creates a missing tag or replaces an existing numbered release.
 
-Because a numbered release is published as soon as the workflow finishes, check the recipient experience on the Development download of the same commit before tagging. Published releases and their assets are public.
+Check the recipient experience on the Development download of the same commit before tagging.
 
 ## Build a package locally
 
-Packaging requires a clean working tree (ignored build output aside), because the bundle and installation notes record the checked-out commit. Run the [default tests](development.md#default-tests), then package the app:
+Local packaging produces ad hoc test ZIPs with `"notarized": false`. Neither publisher accepts them. Start from a clean working tree so the recorded revision matches the app. Run the [default tests](development.md#default-tests), then package the app.
 
 ```sh
 swift test
@@ -65,14 +82,14 @@ build/releases/v<version>/
 
 A Development package writes to `build/releases/development/`, using the unique ZIP and checksum names shown above; its local manifest remains `build-info.json`. An optional expected-version argument in numbered mode rejects a mismatch with `Packaging/Info.plist` before building.
 
-The ZIP contains `Blink.app`, `INSTALL.md`, and `LICENSE`. Installation text and release notes are rendered from [Packaging/INSTALL.md](../Packaging/INSTALL.md); the manifest records the channel, version, bundle version, source commit, and asset names. The app bundle also carries the MIT license.
+Local test ZIPs use [local installation notes](../Packaging/INSTALL-local.md). The manifest records notarization status, channel, version, bundle version, source commit and asset names.
 
 Packaging builds a fresh bundle in a temporary directory under `build/`, leaving `build/Blink.app` and the installed app untouched. It checks arm64 architecture and the ad-hoc signature, extracts the ZIP, verifies the extracted signature, executable permissions, executable bytes, build identity, license and instructions, then checks the archive checksum. It does not launch the app or access saved settings. The script refuses to overwrite an existing output directory; move a local package aside before packaging again.
 
 ## Check the recipient experience
 
-Download the ZIP and checksum through a browser. Verify the checksum, unzip it, and follow `INSTALL.md` on a suitable Mac, preferably a separate Mac or test account. Confirm the expected first-launch warning, the per-app Open Anyway path where permitted, onboarding, menu controls, About identity, Quit, and a normal relaunch. Do not disable Gatekeeper globally or remove quarantine attributes to count this as a recipient-installation check.
+Use a browser to download the ZIP and checksum. Verify the checksum, unzip the archive and run `scripts/verify-developer-id.sh /path/to/Blink.app` on macOS. Follow `INSTALL.md` on a suitable Mac, preferably a separate Mac or test account. Check that the quarantined app opens without a security exception, then verify onboarding, menu controls, About identity, Quit and a normal relaunch. Preserve quarantine throughout this check.
 
-Do not treat a damaged-app or malware warning as the ordinary unidentified-developer warning. Preserve the download and error details for investigation instead of bypassing them. Apple describes the different warnings and the per-app exception in its [first-launch guidance](https://support.apple.com/en-us/102445).
+Investigate unexpected warnings using [Apple's first-launch guidance](https://support.apple.com/en-us/102445). Preserve the download and error details.
 
 Record the version/build, source commit, and exact downloaded checksum with the [verification evidence](verification.md#report-a-verification-run). Local ZIP round-trip checks are packaging evidence; they do not establish browser-download behavior, native UI acceptance, or the full working-day trial. Default tests also skip opt-in desktop checks.

@@ -12,9 +12,9 @@ A native macOS menu bar app for small eye breaks, optional movement breaks, comp
 
 ## Download and install
 
-Preview app downloads are distributed through [GitHub Releases](https://github.com/larinam/blink/releases). Numbered releases are fixed versions; the rolling **Development** pre-release follows `main` and is replaced by each new build. Download the ZIP and the checksum file from the same release. The ZIP contains `Blink.app`, installation instructions, and the MIT license. Xcode is only needed to build from source.
+[GitHub Releases](https://github.com/larinam/blink/releases) offers fixed numbered previews and a rolling **Development** preview from approved builds of `main`. Download the ZIP and checksum file from the same release. The ZIP contains `Blink.app`, installation instructions and the MIT license. Xcode is only needed to build from source.
 
-Unzip the download, quit any existing Blink instance, move `Blink.app` into Applications, then open it. These previews are **ad-hoc signed and not notarized by Apple**. If macOS cannot verify the developer and you trust the download, follow **System Settings → Privacy & Security → Open Anyway** after attempting to launch it. See [Apple's instructions](https://support.apple.com/en-us/102445); managed Macs may restrict this option. Follow the included `INSTALL.md` for checksum verification and updates. A damaged-app or malware warning needs investigation instead of this exception.
+Check the release notes before installing. The new workflow signs downloads with Developer ID and attaches Apple's notarization ticket. Older previews may still be ad hoc signed. Follow the included `INSTALL.md` to verify the checksum, quit Blink, unzip the download and move `Blink.app` into Applications. If macOS cannot verify a notarized build or reports damage or malware, stop and report the problem.
 
 Find the eye icon in the menu bar after setup. Enable launch at login only after moving the app to its permanent location. The [release guide](docs/releases.md) covers both channels, packaging, and download verification.
 
