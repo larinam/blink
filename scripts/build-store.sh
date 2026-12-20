@@ -27,4 +27,4 @@ plutil -lint "$info" Packaging/PrivacyInfo.xcprivacy Packaging/Store.entitlement
 cp Packaging/PrivacyInfo.xcprivacy "$app/Contents/Resources/"
 codesign --force --options runtime --entitlements Packaging/Store.entitlements --sign - "$app"
 codesign --verify --strict "$app"
-codesign -d --entitlements - "$app" | plutil -extract 'com\.apple\.security\.app-sandbox' raw - | grep -qx true
+codesign -d --xml --entitlements - "$app" | plutil -extract 'com\.apple\.security\.app-sandbox' raw - | grep -qx true
