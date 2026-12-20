@@ -104,7 +104,7 @@ struct SettingsView: View {
                                     ForEach(MovementActivity.allCases, id: \.rawValue) { activity in
                                         Text(activity.label).tag(activity.rawValue)
                                     }
-                                }.pickerStyle(.menu).controlSize(.large).frame(maxWidth: 330, alignment: .leading)
+                                }.pickerStyle(.menu).controlSize(.large).frame(maxWidth: 420, alignment: .leading)
                                     .disabled(editor.draft.settings.randomizeMovement)
                                     .accessibilityLabel("Movement suggestion")
                                 Text("Choose what feels comfortable. Repetitions aren’t tracked.")

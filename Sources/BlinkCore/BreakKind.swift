@@ -14,6 +14,7 @@ public enum MovementActivity: String, Codable, CaseIterable, Sendable, Equatable
     case sitUps
     case pushUps
     case squats
+    case snatches
     case walk
     case stretch
     case rest

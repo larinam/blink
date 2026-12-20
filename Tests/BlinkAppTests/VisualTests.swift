@@ -21,6 +21,7 @@ struct VisualTests {
         engine.completeOnboarding(now: now)
         var settings = engine.snapshot.settings
         settings.movementEnabled = true
+        settings.movementActivity = .snatches // Exercise the longest movement label in Settings and the menu.
         try engine.updateSettings(settings, now: now)
         engine.startBreak(.short, now: now)
         engine.tick(now: now.addingTimeInterval(20), elapsed: 20, unavailableElapsed: 0, idleSeconds: 0, isUnavailable: false)

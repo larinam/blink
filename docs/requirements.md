@@ -79,7 +79,7 @@ Present these defaults as supportive habits, without promising prevention or tre
 **R8 — Optional movement breaks**
 
 - Default off until enabled, including when loading saved state that has no movement settings. Preserve onboarding, existing settings, timer progress, and counters.
-- When enabled: invite a movement break after 60 counted screen minutes, with a configurable one-minute period away from screens. Suggest 10 squats; allow push-ups, sit-ups, walking, stretching, or simply stepping away instead. Activity and duration are user preferences.
+- When enabled: invite a movement break after 60 counted screen minutes, with a configurable one-minute period away from screens. Suggest 10 squats and offer push-ups, sit-ups, 10 light kettlebell or dumbbell snatches (5 per arm), walking, stretching, or simply stepping away as alternatives. Activity and duration are user preferences.
 - Use the existing nonblocking Start / Snooze 5 minutes / Skip prompt. Start dims displays with static guidance, a small visible timer, optional completion chime, and End break / Escape.
 - Changing only the activity does not restart the schedule. Movement completion resets movement and eye schedules while preserving long-break progress. Repetitions are never measured or counted, and there is no separate Done action.
 
