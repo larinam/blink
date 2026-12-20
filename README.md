@@ -4,7 +4,7 @@ A native macOS menu bar app for small eye breaks, optional movement breaks, comp
 
 **Status:** preview. This guide describes the current source; packaged builds can differ. See [verification](docs/verification.md) for how changes are verified and which acceptance checks remain open.
 
-[Download the Development preview](https://github.com/larinam/blink/releases/tag/development) · [Build from source](#build-and-run-from-source)
+[Install with Homebrew](#homebrew) · [Download the latest ZIP](https://github.com/larinam/blink/releases/latest) · [Build from source](#build-and-run-from-source)
 
 <p><img src="docs/images/blink-menu.jpg" width="340" alt="Blink menu showing eye, movement, and long-break timers, controls to start a break, and quiet-mode options."></p>
 
@@ -12,7 +12,19 @@ A native macOS menu bar app for small eye breaks, optional movement breaks, comp
 
 ## Download and install
 
-[GitHub Releases](https://github.com/larinam/blink/releases) offers fixed numbered previews and a rolling **Development** preview from approved builds of `main`. Download the ZIP and checksum file from the same release. The ZIP contains `Blink.app`, installation instructions and the MIT license. Xcode is only needed to build from source.
+### Homebrew
+
+Install the latest signed and notarized numbered preview on Apple silicon with [Homebrew](https://brew.sh/).
+
+```sh
+brew install --cask larinam/tap/blink
+```
+
+Open Blink from Applications. After setup, look for the eye icon in your menu bar. To update, quit Blink and run `brew upgrade --cask larinam/tap/blink`. See the [tap guide](https://github.com/larinam/homebrew-tap#install) if you already installed a ZIP.
+
+### Direct download
+
+[GitHub Releases](https://github.com/larinam/blink/releases) offers fixed numbered previews and a rolling [Development preview](https://github.com/larinam/blink/releases/tag/development) from approved builds of `main`. Download the ZIP and checksum file from the same release. The ZIP contains `Blink.app`, installation instructions and the MIT license. Xcode is only needed to build from source.
 
 Check the release notes before installing. The new workflow signs downloads with Developer ID and attaches Apple's notarization ticket. Older previews may still be ad hoc signed. Follow the included `INSTALL.md` to verify the checksum, quit Blink, unzip the download and move `Blink.app` into Applications. If macOS cannot verify a notarized build or reports damage or malware, stop and report the problem.
 
