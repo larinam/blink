@@ -29,6 +29,16 @@ Each state directory has an exclusive process lease. A second process using the 
 
 Older builds without the lease do not coordinate with it. Quit them before testing against the normal state directory; use a fresh isolated directory when keeping an older installed build running.
 
+## Mac App Store and TestFlight
+
+Both editions use the Swift package on `main`. To build a sandboxed candidate from the same checkout as the direct download, supply a positive build number and a fresh output directory.
+
+```sh
+BLINK_BUILD_DIR="$(mktemp -d)" BLINK_BUNDLE_VERSION=1 scripts/build-store.sh
+```
+
+The [Store script](../scripts/build-store.sh) calls the regular release build, adds Store metadata and the privacy manifest, then signs ad hoc with the sandbox and read-only access to user-selected files. It checks the signature and the sandbox entitlement. TestFlight and the Mac App Store require separate distribution signing and an installer package. The direct and Homebrew editions use Developer ID signing and notarization.
+
 ## Default tests
 
 ```sh
@@ -45,7 +55,9 @@ The selected state directory must support advisory locking; startup fails closed
 
 The [CI workflow](../.github/workflows/ci.yml) runs on pull requests targeting `main` and pushes to `main`, using the same Apple silicon `xcode-27` runner as release packaging. The **Test and build** job checks the release automation scripts, runs the default `swift test` suite, then `scripts/build.sh release`, which assembles and verifies the ad-hoc-signed app bundle. Checkout uses GitHub's default PR merge revision, so the check tests the proposed merge with the target branch. A new pull-request run cancels the older run for that pull request; `main` runs are serialized instead, so a publication is never cancelled midway.
 
-When app-affecting paths have changed since the `development` tag, a passing `main` run requests approval to sign, notarize and publish the rolling preview. Only **Publish Development download** has `contents: write`. Pull requests stop after **Test and build**. See [signing and approval](releases.md#signing-and-approval). Native desktop checks remain opt-in.
+The [Store workflow](../.github/workflows/store.yml) runs independently on the same pull requests and pushes. It tests and builds the sandboxed edition without distribution credentials. Pushes to `main` and manual runs retain a verification ZIP for seven days. The automatic build number is the workflow run number. Manual runs accept a specific build number. Neither path submits a build to Apple. To verify the Store job in a separate isolated clone, use `act pull_request -W .github/workflows/store.yml -j candidate -P xcode-27=-self-hosted`.
+
+When app-affecting paths have changed since the `development` tag, a passing `main` run requests approval to sign, notarize and publish the rolling preview. Only **Publish Development download** has `contents: write`. Pull requests run both build checks and skip publishing. See [signing and approval](releases.md#signing-and-approval). Native desktop checks remain opt-in.
 
 Follow [AGENTS.md](../AGENTS.md) when verifying workflow changes: use both `actionlint` and `act`. On a Mac with Xcode, run the CI job natively with `act pull_request -W .github/workflows/ci.yml -j test-and-build -P xcode-27=-self-hosted`, using an isolated workspace and no CI secrets. Host mode is not container-isolated. Do not rely on `-n` to prevent execution: act can run native shell steps despite that flag. Keep publishing out of local CI verification: the `pull_request` event and `-j test-and-build` never select the publish job or the release workflow. Local host execution does not establish GitHub-hosted runner or merge-checkout behavior.
 

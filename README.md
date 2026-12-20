@@ -75,11 +75,13 @@ Blink works offline. It does not use the camera, microphone, screen recording, i
 
 The Feedback page opens your email app or Gmail only when you choose that option, with the recipient and subject filled in. Blink attaches no data and sends nothing automatically; you choose what to write and send.
 
-Settings, schedule progress, and today's counters are stored atomically in:
+Direct downloads and Homebrew builds store settings, schedule progress and daily counters in this file.
 
 ```text
 ~/Library/Application Support/Blink/state.json
 ```
+
+The [sandboxed edition](docs/development.md#mac-app-store-and-testflight) uses a separate container. When switching to TestFlight, quit the previous copy first. In Settings, choose **Import settings…**, select the file above, review your preferences and save. Your original file stays intact. See [privacy and storage locations](PRIVACY.md).
 
 No daily history is retained. Break completion means a timer finished, not that gaze, blinking, or rest was verified. Eye care guidance is a habit aid, not a promise to prevent or treat eye conditions.
 
