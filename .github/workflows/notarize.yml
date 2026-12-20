@@ -2,6 +2,18 @@ name: Notarize Blink
 
 on:
   workflow_call:
+    # Callers must explicitly forward even environment-only secrets.
+    secrets:
+      DEVELOPER_ID_P12_BASE64:
+        required: true
+      DEVELOPER_ID_P12_PASSWORD:
+        required: true
+      NOTARY_KEY_BASE64:
+        required: true
+      NOTARY_KEY_ID:
+        required: true
+      NOTARY_ISSUER_ID:
+        required: true
     inputs:
       tag:
         type: string
