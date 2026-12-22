@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let store: StateStore
     private var model: AppModel!
     private var statusItem: NSStatusItem!
+    private var menuBarStatus: MenuBarStatus?
     private let popover = NSPopover()
     private var mainWindow: NSWindow?
     private var windowSession: AppWindowSession?
@@ -51,11 +52,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         model = AppModel(store: store)
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "eye", accessibilityDescription: "Blink eye care")
-            button.image?.isTemplate = true
             button.target = self
             button.action = #selector(togglePopover)
             button.setAccessibilityLabel("Blink eye care")
+            menuBarStatus = MenuBarStatus(button: button)
         }
         popover.behavior = .transient
         popover.delegate = self
@@ -65,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             quit: { NSApplication.shared.terminate(nil) }).fixedSize())
         hosting.sizingOptions = [.preferredContentSize]
         popover.contentViewController = hosting
-        model.onChange = { [weak self] in self?.updateStatus() }
+        model.onChange = { [weak self] in self?.menuBarStatus?.show($0) }
         model.hasVisibleCountdown = { [weak self] in self?.popover.isShown == true }
         model.onOpenPage = { [weak self] in self?.showPage($0) }
         model.onOnboardingFinished = { [weak self] in
@@ -83,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             NSApplication.shared.activate(ignoringOtherApps: true)
             if model.snapshot.settings.onboardingComplete { showPopover() } else { showOnboarding() }
         }
-        updateStatus()
+        menuBarStatus?.show(model.snapshot)
         if !model.snapshot.settings.onboardingComplete { showOnboarding() }
     }
 
@@ -146,32 +146,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         window.isReleasedWhenClosed = false
         window.center()
         return window
-    }
-
-    private func updateStatus() {
-        let status = model.snapshot.status
-        let symbol = status == .quiet ? "eye.slash" : status == .onBreak ? "sun.horizon" : "eye"
-        if statusItem.button?.image?.name() != NSImage.Name(symbol) {
-            let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Blink eye care")
-            image?.isTemplate = true
-            image?.setName(symbol)
-            statusItem.button?.image = image
-        }
-        let detail: String
-        switch status {
-        case .quiet:
-            detail = model.snapshot.quietUntil.map { "Quiet until \($0.formatted(date: .omitted, time: .shortened))" } ?? "Quiet until resumed"
-        case .idle: detail = "Away · timers paused"
-        case .onBreak: detail = "Break in progress"
-        case .onboarding: detail = "Set up your eye care reminders"
-        case .running:
-            if model.snapshot.pendingBreak != nil { detail = "Your break is ready" }
-            else if let next = model.snapshot.nextScheduledBreak {
-                detail = "Next \(next.title.lowercased()) in about \(ceil(model.snapshot.remaining(for: next) / 60).formatted(.number.precision(.fractionLength(0)))) minutes"
-            } else { detail = model.snapshot.settings.blinkEnabled ? "Blink cues are running" : "Reminders are off" }
-        }
-        statusItem.button?.toolTip = "Blink · \(detail)"
-        statusItem.button?.setAccessibilityValue(detail)
     }
 
     private func buildMainMenu() {

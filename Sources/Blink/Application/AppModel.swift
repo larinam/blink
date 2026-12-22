@@ -5,6 +5,8 @@ import ServiceManagement
 
 @MainActor
 final class AppModel: ObservableObject {
+    /// What the SwiftUI views show. Its countdowns and random movement suggestion are current
+    /// only while the menu is open; opening it refreshes them.
     @Published private(set) var snapshot: EngineSnapshot
     @Published var errorMessage: String?
     @Published private(set) var launchAtLogin = false
@@ -12,15 +14,19 @@ final class AppModel: ObservableObject {
     @Published private(set) var needsStorageReset = false
     @Published var globalShortcutAvailable = false
     @Published var globalShortcutDescription = ShortcutDescription(key: "B")
-    var onChange: (() -> Void)?
+    /// Receives the current snapshot for the menu bar item, including minute changes
+    /// that are not published to the views.
+    var onChange: ((EngineSnapshot) -> Void)?
     var hasVisibleCountdown: (() -> Bool)?
     var onOpenPage: ((AppPage) -> Void)?
     var onOnboardingFinished: (() -> Void)?
     let overlays = OverlayController()
-    private let monitor = SystemMonitor()
+    private let monitor: SystemMonitor
     private let store: StateStore
     private let announcements: ReminderAnnouncer
     private var engine: ReminderEngine
+    /// The last snapshot passed to `onChange`.
+    private var reported: EngineSnapshot
     private var timer: Timer?
     private let clock = ContinuousClock()
     private let suspendingClock = SuspendingClock()
@@ -30,9 +36,11 @@ final class AppModel: ObservableObject {
     private var lastPersist: TimeInterval = 0
     private var unavailable = false
 
-    init(store: StateStore = StateStore(), announcements: ReminderAnnouncer = ReminderAnnouncer()) {
+    init(store: StateStore = StateStore(), announcements: ReminderAnnouncer = ReminderAnnouncer(),
+         monitor: SystemMonitor = SystemMonitor()) {
         self.store = store
         self.announcements = announcements
+        self.monitor = monitor
         let now = Date()
         var loadError: String?
         let state: EngineState
@@ -43,6 +51,7 @@ final class AppModel: ObservableObject {
         }
         engine = ReminderEngine(state: state, now: now, calendar: .autoupdatingCurrent)
         snapshot = engine.snapshot
+        reported = engine.snapshot
         origin = clock.now
         suspendingOrigin = suspendingClock.now
         unavailable = monitor.isUnavailable
@@ -198,14 +207,17 @@ final class AppModel: ObservableObject {
             || snapshot.status != current.status || snapshot.pendingBreak != current.pendingBreak
             || snapshot.activeBreak?.kind != current.activeBreak?.kind || snapshot.isQuiet != current.isQuiet
             || snapshot.quietUntil != current.quietUntil
-        let minuteChange = ceil(snapshot.shortRemaining / 60) != ceil(current.shortRemaining / 60)
-            || ceil(snapshot.longRemaining / 60) != ceil(current.longRemaining / 60)
-            || ceil(snapshot.movementRemaining / 60) != ceil(current.movementRemaining / 60)
-        // Do not invalidate hidden SwiftUI trees every second. Only an open menu
-        // needs live schedule values; active overlay countdowns have their own model.
-        if forceInterface || semanticChange || minuteChange || hasVisibleCountdown?() == true {
-            snapshot = current
-            onChange?()
+        let minuteChange = ceil(reported.shortRemaining / 60) != ceil(current.shortRemaining / 60)
+            || ceil(reported.longRemaining / 60) != ceil(current.longRemaining / 60)
+            || ceil(reported.movementRemaining / 60) != ceil(current.movementRemaining / 60)
+        // Closed windows keep their SwiftUI trees, which re-render on every publish. Only
+        // an open menu shows schedule countdowns, so time passing is published only then;
+        // active overlay countdowns have their own model.
+        let interfaceChange = forceInterface || semanticChange || hasVisibleCountdown?() == true
+        if interfaceChange { snapshot = current }
+        if interfaceChange || minuteChange {
+            reported = current
+            onChange?(current)
         }
         if unavailable {
             overlays.hideAll()

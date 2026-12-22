@@ -18,7 +18,7 @@ The [CI workflow](../.github/workflows/ci.yml) tests pull requests and pushes to
 | State contract | Codable persistence value, derived snapshot, transient effects | [EngineState.swift](../Sources/BlinkCore/EngineState.swift), [EngineSnapshot.swift](../Sources/BlinkCore/EngineSnapshot.swift), [EngineEffect.swift](../Sources/BlinkCore/EngineEffect.swift) |
 | Integration | Clock sampling, engine commands, publishing, persistence, sound, login status | [AppModel.swift](../Sources/Blink/Application/AppModel.swift) |
 | OS availability | Session, lock, sleep, display, and elapsed input inactivity observations | [SystemMonitor.swift](../Sources/Blink/Platform/SystemMonitor.swift), [AvailabilityClock.swift](../Sources/Blink/Platform/AvailabilityClock.swift) |
-| Presentation | Menu bar lifecycle, menu/settings views, overlays, finite blink cue | [BlinkApp.swift](../Sources/Blink/Application/BlinkApp.swift), [OverlayController.swift](../Sources/Blink/UI/OverlayController.swift), [BlinkCueView.swift](../Sources/Blink/UI/BlinkCueView.swift) |
+| Presentation | Menu bar lifecycle, menu/settings views, overlays, finite blink cue | [BlinkApp.swift](../Sources/Blink/Application/BlinkApp.swift), [MenuBarStatus.swift](../Sources/Blink/UI/MenuBarStatus.swift), [OverlayController.swift](../Sources/Blink/UI/OverlayController.swift), [BlinkCueView.swift](../Sources/Blink/UI/BlinkCueView.swift) |
 | Storage and shortcut | Versioned local JSON and one registered global shortcut | [StateStore.swift](../Sources/Blink/Platform/StateStore.swift), [GlobalShortcut.swift](../Sources/Blink/Platform/GlobalShortcut.swift) |
 | Process ownership | Exclusive startup lease for each state directory | [StateDirectoryLock.swift](../Sources/Blink/Platform/StateDirectoryLock.swift) |
 | Editor lifetime and accessibility | Window-owned drafts/navigation and transition announcements | [AppWindowSession.swift](../Sources/Blink/UI/AppWindowSession.swift), [ReminderAnnouncer.swift](../Sources/Blink/Platform/ReminderAnnouncer.swift) |
@@ -39,7 +39,7 @@ Wall time controls local-day rollover and timed quiet expiry. Continuous elapsed
 
 ## Publishing and windows
 
-The adapter avoids invalidating hidden views every second: it publishes semantic changes, minute changes, explicit refreshes, and updates needed by the open interface. Active overlay countdowns use their own observed model. `OverlayController` owns all prompt, countdown, dimmer, preview, and blink windows; display changes reconstruct active break windows and dismiss obsolete prompt/cue windows.
+Closed windows keep their SwiftUI trees, so the adapter avoids re-rendering them as time passes: it publishes semantic changes, explicit refreshes, and countdown updates while the menu is open. Otherwise a minute change updates only the menu bar item, so countdowns and the random movement suggestion in the published snapshot can lag until the menu opens, which refreshes them first. Active overlay countdowns use their own observed model. `OverlayController` owns all prompt, countdown, dimmer, preview, and blink windows; display changes reconstruct active break windows and dismiss obsolete prompt/cue windows.
 
 When unavailable, the adapter hides overlays. Otherwise an explicit active break takes presentation precedence over quiet mode. [Interface behavior](interface.md) defines focus, dismissal, pointer targets, and animation cleanup.
 
