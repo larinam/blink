@@ -1,3 +1,5 @@
+import AppKit
+import QuartzCore
 import SwiftUI
 
 enum BlinkCueTiming {
@@ -130,8 +132,8 @@ struct BlinkCueLabel: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AnimatedBlinkEye(reduceMotion: reduceMotion, steps: variant.steps)
-                .foregroundStyle(contrast == .increased ? Color.primary : variant.tint)
+            AnimatedBlinkEye(reduceMotion: reduceMotion, steps: variant.steps,
+                             color: contrast == .increased ? .primary : variant.tint)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(variant.title)
@@ -146,57 +148,115 @@ struct BlinkCueLabel: View {
     }
 }
 
-struct AnimatedBlinkEye: View {
+/// The render server interpolates the eyelid between keyframes, so a cue does not re-evaluate
+/// SwiftUI for every frame.
+struct AnimatedBlinkEye: NSViewRepresentable {
     var reduceMotion: Bool
     var steps: [EyelidStep] = BlinkCueVariant.fully.steps
-    @State private var started = false
-    @State private var motionSuppressed = false
+    var color: Color
 
-    var body: some View {
-        KeyframeAnimator(initialValue: 1.0, trigger: started) { openness in
-            BlinkEyeGlyph(openness: reduceMotion || motionSuppressed ? 1 : openness)
-        } keyframes: { _ in
-            KeyframeTrack(\.self) {
-                for step in steps {
-                    LinearKeyframe(step.openness, duration: step.duration, timingCurve: .easeInOut)
-                }
-            }
-        }
-        .onAppear { if !reduceMotion { started = true } }
-        .onChange(of: reduceMotion) { _, enabled in
-            // Enabling Reduce Motion stops the blink immediately. Toggling back
-            // does not jump into a partly completed blink; the next cue can animate.
-            if enabled { motionSuppressed = true }
-        }
+    func makeNSView(context: Context) -> BlinkEyeView {
+        BlinkEyeView(steps: reduceMotion ? [] : steps)
+    }
+
+    func updateNSView(_ view: BlinkEyeView, context: Context) {
+        view.setColor(color.resolve(in: context.environment).cgColor)
+        // Enabling Reduce Motion stops the blink immediately. Toggling back does not
+        // resume a partly completed blink; the next cue has a new view and can animate.
+        if reduceMotion { view.stopBlinking() }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: BlinkEyeView, context: Context) -> CGSize? {
+        BlinkEyeView.size
     }
 }
 
-struct BlinkEyeGlyph: View {
-    var openness: Double
+/// An eyelid outline whose aperture clips a round pupil. It rests open and blinks once, when
+/// it first enters a window.
+final class BlinkEyeView: NSView {
+    static let size = CGSize(width: 38, height: 28)
+    private let lid = CAShapeLayer()
+    private let pupil = CAShapeLayer()
+    private let aperture = CAShapeLayer()
+    private var pendingSteps: [EyelidStep]
 
-    var body: some View {
-        ZStack {
-            Circle().frame(width: 11, height: 11)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipShape(EyelidAperture(openness: openness))
-            EyelidAperture(openness: openness)
-                .stroke(style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-        }
-        .frame(width: 38, height: 28)
+    init(steps: [EyelidStep]) {
+        pendingSteps = steps
+        super.init(frame: CGRect(origin: .zero, size: Self.size))
+        wantsLayer = true
+        for shape in [lid, pupil, aperture] { shape.frame = bounds }
+        lid.path = Self.eyelid(openness: 1)
+        lid.fillColor = nil
+        lid.lineWidth = 2.2
+        lid.lineCap = .round
+        lid.lineJoin = .round
+        pupil.path = CGPath(ellipseIn: CGRect(x: bounds.midX - 5.5, y: bounds.midY - 5.5, width: 11, height: 11),
+                            transform: nil)
+        aperture.path = Self.eyelid(openness: 1)
+        pupil.mask = aperture
+        layer?.addSublayer(pupil)
+        layer?.addSublayer(lid)
     }
-}
 
-private struct EyelidAperture: Shape {
-    // KeyframeAnimator supplies each interpolated value; this shape does not
-    // add a second implicit animation between those frames.
-    var openness: Double
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
 
-    func path(in rect: CGRect) -> Path {
-        let amount = min(1, max(0, openness))
+    override var intrinsicContentSize: NSSize { Self.size }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil, !pendingSteps.isEmpty else { return }
+        let blink = Self.animation(for: pendingSteps)
+        pendingSteps = []
+        lid.add(blink, forKey: Self.blinkKey)
+        aperture.add(blink, forKey: Self.blinkKey)
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        guard let scale = window?.backingScaleFactor else { return }
+        // Shape layers rasterize at their own scale; AppKit only updates the view's layer.
+        for shape in [lid, pupil, aperture] { shape.contentsScale = scale }
+    }
+
+    func setColor(_ color: CGColor) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        lid.strokeColor = color
+        pupil.fillColor = color
+        CATransaction.commit()
+    }
+
+    /// The layers' own paths stay open, so removing the animation shows an open eye.
+    func stopBlinking() {
+        pendingSteps = []
+        lid.removeAnimation(forKey: Self.blinkKey)
+        aperture.removeAnimation(forKey: Self.blinkKey)
+    }
+
+    private static let blinkKey = "blink"
+
+    private static func animation(for steps: [EyelidStep]) -> CAKeyframeAnimation {
+        let duration = steps.map(\.duration).reduce(0, +)
+        var elapsed = 0.0
+        let animation = CAKeyframeAnimation(keyPath: #keyPath(CAShapeLayer.path))
+        animation.duration = duration
+        animation.values = [eyelid(openness: 1)] + steps.map { eyelid(openness: $0.openness) }
+        animation.keyTimes = [0] + steps.map { step in
+            elapsed += step.duration
+            return NSNumber(value: min(1, elapsed / duration))
+        }
+        animation.timingFunctions = steps.map { _ in CAMediaTimingFunction(name: .easeInEaseOut) }
+        return animation
+    }
+
+    /// Every openness uses the same path elements, which is what lets one interpolate to another.
+    private static func eyelid(openness: Double) -> CGPath {
+        let rect = CGRect(origin: .zero, size: size)
         let left = CGPoint(x: rect.minX + 1, y: rect.midY)
         let right = CGPoint(x: rect.maxX - 1, y: rect.midY)
-        let height = rect.height * 0.78 * amount
-        var path = Path()
+        let height = rect.height * 0.78 * min(1, max(0, openness))
+        let path = CGMutablePath()
         path.move(to: left)
         path.addQuadCurve(to: right, control: CGPoint(x: rect.midX, y: rect.midY - height))
         path.addQuadCurve(to: left, control: CGPoint(x: rect.midX, y: rect.midY + height))

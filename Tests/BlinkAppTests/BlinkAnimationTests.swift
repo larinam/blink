@@ -31,7 +31,7 @@ struct BlinkAnimationTests {
     @Test("Eye fully closes, reopens, and stays open at the end")
     @MainActor
     func finiteBlink() throws {
-        let window = eyeWindow(AnimatedBlinkEye(reduceMotion: false))
+        let window = eyeWindow(AnimatedBlinkEye(reduceMotion: false, color: .white))
         defer { window.close() }
         let view = try #require(window.contentView)
         let start = Date()
@@ -51,16 +51,19 @@ struct BlinkAnimationTests {
     @Test("Each variant closes fully at every hold and ends open before the fade", arguments: BlinkCueVariant.allCases)
     @MainActor
     func variantMotion(_ variant: BlinkCueVariant) throws {
-        // Closed holds as [start, end] seconds from presentation, derived from the variant's own steps.
+        // Closed holds as [start, end] seconds from presentation, and the middle of each open
+        // pause between blinks, derived from the variant's own steps.
         var holds: [(Double, Double)] = []
+        var pauses: [Double] = []
         var elapsed = 0.0
         var previous = 1.0
         for step in variant.steps {
             if previous == 0 && step.openness == 0 { holds.append((elapsed, elapsed + step.duration)) }
+            if previous == 1 && step.openness == 1 && !holds.isEmpty { pauses.append(elapsed + step.duration / 2) }
             elapsed += step.duration
             previous = step.openness
         }
-        let window = eyeWindow(AnimatedBlinkEye(reduceMotion: false, steps: variant.steps))
+        let window = eyeWindow(AnimatedBlinkEye(reduceMotion: false, steps: variant.steps, color: .white))
         defer { window.close() }
         let view = try #require(window.contentView)
         let start = Date()
@@ -70,16 +73,20 @@ struct BlinkAnimationTests {
         }
         let open = try height(at: 0.1, "open")
         // Several samples per hold tolerate presentation latency; the minimum must be shut.
-        let closed = try holds.enumerated().map { index, hold in
-            try stride(from: hold.0, through: hold.1 + 0.05, by: (hold.1 + 0.05 - hold.0) / 3)
-                .map { try height(at: $0, "hold\(index)-\($0)") }.min()!
+        var closed: [Double] = []
+        var reopened: [Double] = []
+        for (index, hold) in holds.enumerated() {
+            closed.append(try stride(from: hold.0, through: hold.1 + 0.05, by: (hold.1 + 0.05 - hold.0) / 3)
+                .map { try height(at: $0, "hold\(index)-\($0)") }.min()!)
+            if index < pauses.count { reopened.append(try height(at: pauses[index], "pause\(index)")) }
         }
         let ended = try height(at: elapsed + 0.15, "ended")
         let beforeFade = try height(at: BlinkCueTiming.fadeOutStart - 0.05, "before-fade")
         #expect(open > 15)
         #expect(!closed.isEmpty && closed.allSatisfy { $0 < 4 })
+        #expect(reopened.count == holds.count - 1 && reopened.allSatisfy { abs($0 - open) < 1 })
         #expect(abs(ended - open) < 1 && abs(beforeFade - open) < 1)
-        print("\(variant) aperture: open \(open), holds \(closed), ended \(ended), before fade \(beforeFade)")
+        print("\(variant) aperture: open \(open), holds \(closed), between \(reopened), ended \(ended), before fade \(beforeFade)")
     }
 
     @Test("Reduce Motion keeps the eye static, including a live change")
@@ -94,13 +101,18 @@ struct BlinkAnimationTests {
         RunLoop.main.run(until: Date().addingTimeInterval(0.45))
         settings.reduced = true
         RunLoop.main.run(until: Date().addingTimeInterval(0.12))
-        let reduced = brightHeight(try capture(view, name: "motion-reduced"), viewHeight: view.bounds.height)
+        let reducedFrame = try capture(view, name: "motion-reduced")
+        let reduced = brightHeight(reducedFrame, viewHeight: view.bounds.height)
         settings.reduced = false
         RunLoop.main.run(until: Date().addingTimeInterval(0.12))
-        let restored = brightHeight(try capture(view, name: "motion-restored"), viewHeight: view.bounds.height)
+        let restoredFrame = try capture(view, name: "motion-restored")
+        let restored = brightHeight(restoredFrame, viewHeight: view.bounds.height)
         #expect(open > 15 && abs(reduced - open) < 1 && abs(restored - open) < 1)
+        // The outline and the pupil's aperture animate separately; both must stop.
+        #expect(pupilHeight(reducedFrame, viewHeight: view.bounds.height) >= 10)
+        #expect(pupilHeight(restoredFrame, viewHeight: view.bounds.height) >= 10)
 
-        let staticWindow = eyeWindow(AnimatedBlinkEye(reduceMotion: true))
+        let staticWindow = eyeWindow(AnimatedBlinkEye(reduceMotion: true, color: .white))
         defer { staticWindow.close() }
         RunLoop.main.run(until: Date().addingTimeInterval(0.7))
         let staticView = try #require(staticWindow.contentView)
@@ -113,7 +125,7 @@ struct BlinkAnimationTests {
         let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 58, height: 48),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: view.foregroundStyle(.white).padding(10).background(.black))
+        window.contentView = NSHostingView(rootView: view.padding(10).background(.black))
         window.contentView?.layoutSubtreeIfNeeded()
         window.orderFrontRegardless()
         return window
@@ -123,13 +135,38 @@ struct BlinkAnimationTests {
     private func capture(_ view: NSView, name: String) throws -> NSBitmapImageRep {
         view.layoutSubtreeIfNeeded()
         let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: bitmap)
+        // Drawing the view would show the layers' resting state; only the presentation
+        // layers hold the eyelid position that is on screen now.
+        let eye = try #require(eyeView(in: view))
+        let layer = try #require(eye.layer?.presentation())
+        let context = try #require(NSGraphicsContext(bitmapImageRep: bitmap)).cgContext
+        context.setFillColor(.black)
+        context.fill(view.bounds)
+        // The bitmap's origin is at the bottom; a hosting view's is at the top.
+        let frame = view.convert(eye.bounds, from: eye)
+        context.translateBy(x: frame.minX, y: view.isFlipped ? view.bounds.height - frame.maxY : frame.minY)
+        layer.render(in: context)
         if let path = ProcessInfo.processInfo.environment["BLINK_ANIMATION_RENDER_DIR"] {
             let directory = URL(fileURLWithPath: path)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try #require(bitmap.representation(using: .png, properties: [:])).write(to: directory.appendingPathComponent(name + ".png"))
         }
         return bitmap
+    }
+
+    @MainActor
+    private func eyeView(in view: NSView) -> BlinkEyeView? {
+        view as? BlinkEyeView ?? view.subviews.lazy.compactMap { self.eyeView(in: $0) }.first
+    }
+
+    /// The unbroken bright run through the centre of the eye, which is the visible pupil.
+    @MainActor
+    private func pupilHeight(_ bitmap: NSBitmapImageRep, viewHeight: CGFloat) -> Double {
+        let x = bitmap.pixelsWide / 2, middle = bitmap.pixelsHigh / 2
+        func bright(_ y: Int) -> Bool { (bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB)?.redComponent ?? 0) > 0.7 }
+        let above = (0..<middle).reversed().prefix(while: bright).count
+        let below = (middle..<bitmap.pixelsHigh).prefix(while: bright).count
+        return Double(above + below) * viewHeight / Double(bitmap.pixelsHigh)
     }
 
     @MainActor
@@ -156,5 +193,5 @@ private final class MotionSettings: ObservableObject {
 
 private struct MotionHarness: View {
     @ObservedObject var settings: MotionSettings
-    var body: some View { AnimatedBlinkEye(reduceMotion: settings.reduced) }
+    var body: some View { AnimatedBlinkEye(reduceMotion: settings.reduced, color: .white) }
 }
