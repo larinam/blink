@@ -44,6 +44,7 @@ jobs:
             exit 2
           fi
           [[ "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" == "$GITHUB_SHA" ]]
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main
           echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
           source scripts/toolchain.sh
           swift --version

@@ -26,6 +26,10 @@ jobs:
           BLINK_BUNDLE_VERSION: ${{ inputs.build || github.run_number }}
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Packaging/Info.plist)"
+            [[ "$GITHUB_REF" == "refs/tags/v$version" ]]
+          fi
           source scripts/toolchain.sh
           swift test
           scripts/build-store.sh

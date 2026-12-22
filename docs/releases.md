@@ -1,6 +1,6 @@
 # GitHub release downloads
 
-The [CI workflow](../.github/workflows/ci.yml) and [numbered release workflow](../.github/workflows/release.yml) share a [protected signing job](../.github/workflows/notarize.yml). Every new GitHub download requires Developer ID signing, Apple notarization and owner approval. Existing downloads retain their original signatures until replaced.
+The [CI workflow](../.github/workflows/ci.yml) and [numbered release workflow](../.github/workflows/release.yml) share a [protected signing job](../.github/workflows/notarize.yml). Owner pushes trigger Developer ID signing, Apple notarization and publication automatically after tests pass. Existing downloads retain their original signatures until replaced.
 
 There are two channels:
 
@@ -11,9 +11,9 @@ There are two channels:
 
 Pull requests run without signing credentials. A documentation-only push skips publication when no app changes remain since the last Development download.
 
-## Signing and approval
+## Automatic signing
 
-Configure the [GitHub environment](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) `blink-signing` with the repository owner as required reviewer. Allow the owner to approve their own runs, disable administrator bypass, and allow only branch `main` and tags matching `v*`. Keep these [signing secrets](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications) in that environment alone.
+Configure the [GitHub environment](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) `blink-signing` without required reviewers. Disable administrator bypass and allow only branch `main` and tags matching `v*`. Keep these [signing secrets](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications) in that environment alone.
 
 | Environment secret | Value |
 | --- | --- |
@@ -22,15 +22,15 @@ Configure the [GitHub environment](https://docs.github.com/en/actions/reference/
 | `NOTARY_KEY_BASE64` | Base64 of the Developer-role App Store Connect team key (.p8) |
 | `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | IDs for that team key |
 
-In **Actions → Review deployments**, check the exact commit, channel, workflow and scripts before approving. **Approval authorizes signing, submission to Apple and automatic public publication of this run.** Reject a stale or unexpected run. Never approve a change that could expose signing credentials.
+The signing job checks both the original actor and the actor requesting a rerun. Review workflow and script changes before pushing. Keep write access limited to trusted maintainers because changes on eligible refs can use signing secrets. Pull requests cannot trigger the signing job.
 
 The read-only `xcode-27` signing job checks out the tested commit and builds the stamped app before the credential step. The step imports the certificate into a temporary keychain, signs with a secure timestamp and hardened runtime, then removes the keychain. It submits the signed app ZIP with `notarytool`, checks Apple's acceptance log against the submission ID and SHA-256, and staples the ticket to the app. It then builds the download with the license and [installation instructions](../Packaging/INSTALL.md). After extraction it checks the Developer ID, team, bundle identity, stapled ticket, Gatekeeper and `syspolicy_check`. Only the final files are uploaded as an artifact. A separate job with `contents: write` publishes that artifact without Apple credentials.
 
-If signing fails or Apple takes longer than 45 minutes, the workflow stops before publication. Use the logged submission ID with `notarytool info` or `notarytool log` to investigate. A new signing attempt submits a new archive and requires review. If only publication fails, retry the failed job while the verified artifact is retained (seven days). Check the existing release first, especially after an interrupted upload.
+If signing fails or Apple takes longer than 45 minutes, the workflow stops before publication. Use the logged submission ID with `notarytool info` or `notarytool log` to investigate. A new signing attempt submits a new archive. If only publication fails, retry the failed job while the verified artifact is retained (seven days). Check the existing release first, especially after an interrupted upload.
 
 ## Development downloads
 
-On a `main` push, **Test and build** compares the commit with the current `development` tag. App-affecting changes trigger the approval step after tests pass. Comparing with the last published Development build catches code from a superseded run.
+On a `main` push, **Test and build** compares the commit with the current `development` tag. App-affecting changes trigger automatic signing and publication after tests pass. Comparing with the last published Development build catches code from a superseded run.
 
 Each Development build records its full source commit and channel in the app bundle and manifest. Its bundle version is `<build>.<run>.<attempt>`: the build number from `Packaging/Info.plist`, followed by the workflow run number and attempt. **About Blink** shows the bundle version, `Development`, and the short commit.
 
@@ -46,6 +46,10 @@ New assets are uploaded before the previous ones are removed, so the release ret
 
 ## Numbered releases
 
+**Pushing a new version tag on a commit from main authorizes public distribution.** This includes GitHub Releases, Homebrew and submission to the Mac App Store with automatic release after approval. Keep the Store description, privacy disclosures and screenshots current. Include user-facing changes in `Packaging/WhatsNew/<version>.txt` for custom Store release notes. Otherwise the release service uses public commit summaries since the previous Store version.
+
+After the numbered release succeeds, the publisher's Mac dispatches the [sandboxed workflow](../.github/workflows/store.yml) for that tag and a fresh Store build number. The Mac verifies the artifact and signs, uploads and submits it separately. The Store signing identities and App Manager key stay off GitHub.
+
 Before tagging, set `CFBundleShortVersionString` and `CFBundleVersion` in `Packaging/Info.plist` for the release, then commit and push. Choose an unused version; existing tags cannot be reused. The tag must exactly match the app version with a leading `v`:
 
 ```sh
@@ -54,7 +58,7 @@ git tag -a "v$version" -m "Blink $version preview"
 git push origin "v$version"
 ```
 
-The workflow checks the tag against the app version and selected commit, then runs the default tests. After approval and verification it confirms the tag still points to the tested commit and creates a release with the ZIP, `SHA256SUMS.txt` and `build-info.json`.
+The workflow checks the tag against the app version and selected commit, then runs the default tests. After notarization it confirms the tag still points to the tested commit and creates a release with the ZIP, `SHA256SUMS.txt` and `build-info.json`.
 
 For **Actions → Release → Run workflow**, select the existing tag as the workflow ref and enter the same tag as input. Selecting `main` also works if it points to that tag's commit. The workflow never creates a missing tag or replaces an existing numbered release.
 

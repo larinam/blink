@@ -24,7 +24,7 @@ Open Blink from Applications. After setup, look for the eye icon in your menu ba
 
 ### Direct download
 
-[GitHub Releases](https://github.com/larinam/blink/releases) offers fixed numbered previews and a rolling [Development preview](https://github.com/larinam/blink/releases/tag/development) from approved builds of `main`. Download the ZIP and checksum file from the same release. The ZIP contains `Blink.app`, installation instructions and the MIT license. Xcode is only needed to build from source.
+[GitHub Releases](https://github.com/larinam/blink/releases) offers fixed numbered previews and a rolling [Development preview](https://github.com/larinam/blink/releases/tag/development) from tested builds of `main`. Download the ZIP and checksum file from the same release. The ZIP contains `Blink.app`, installation instructions and the MIT license. Xcode is only needed to build from source.
 
 Check the release notes before installing. The new workflow signs downloads with Developer ID and attaches Apple's notarization ticket. Older previews may still be ad hoc signed. Follow the included `INSTALL.md` to verify the checksum, quit Blink, unzip the download and move `Blink.app` into Applications. If macOS cannot verify a notarized build or reports damage or malware, stop and report the problem.
 

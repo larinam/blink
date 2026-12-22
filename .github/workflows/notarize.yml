@@ -29,9 +29,10 @@ permissions:
 
 jobs:
   sign:
-    name: Approve signing and public release
+    name: Sign and notarize for public release
     if: >-
       github.repository == 'larinam/blink' &&
+      github.actor == 'larinam' && github.triggering_actor == 'larinam' &&
       ((github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.tag == '') ||
        (inputs.tag != '' && (github.ref == format('refs/tags/{0}', inputs.tag) ||
         (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))))
