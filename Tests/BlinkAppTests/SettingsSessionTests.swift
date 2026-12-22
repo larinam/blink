@@ -42,7 +42,10 @@ struct SettingsSessionTests {
         let editor = SettingsEditor(settings: AppSettings())
         editor.didSave(AppSettings(shortInterval: 1800))
         #expect(editor.saved)
-        try await Task.sleep(for: .milliseconds(2200))
+        // The two seconds start once the main actor is free, which other tests can delay,
+        // so wait for the change instead of checking at a fixed time.
+        let deadline = ContinuousClock.now + .seconds(15)
+        while editor.saved, .now < deadline { try await Task.sleep(for: .milliseconds(50)) }
         #expect(!editor.saved)
         #expect(!editor.hasUnsavedChanges)
     }
