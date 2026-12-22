@@ -73,30 +73,36 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         SectionEyebrow(text: "Make it your rhythm")
                         Text("Gentle by default.").font(.system(size: 27, weight: .semibold, design: .rounded))
-                        Text("Adjust the reminders to fit your day.").font(.system(size: 13)).foregroundStyle(.secondary)
+                        Text("Adjust the reminders to fit your day. They count screen time and pause while you’re away or on a break.")
+                            .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }.padding(.bottom, 6)
                     Card(padding: 17) {
                         VStack(alignment: .leading, spacing: 15) {
-                            reminderHeader("Eye breaks", subtitle: "A distant view, every so often.", enabled: $editor.draft.settings.shortEnabled, preview: { model.preview(.short) })
+                            reminderToggle("Eye breaks", subtitle: "A distant view, every so often.", isOn: $editor.draft.settings.shortEnabled)
                             HStack(spacing: 20) {
-                                timingField("Every", text: $editor.draft.shortInterval, unit: "minutes", label: "Eye break interval in minutes")
-                                timingField("For", text: $editor.draft.shortDuration, unit: "seconds", label: "Eye break duration in seconds")
-                            }.disabled(!editor.draft.settings.shortEnabled)
+                                HStack(spacing: 20) {
+                                    timingField("Every", text: $editor.draft.shortInterval, unit: "minutes", label: "Eye break interval in minutes")
+                                    timingField("For", text: $editor.draft.shortDuration, unit: "seconds", label: "Eye break duration in seconds")
+                                }.disabled(!editor.draft.settings.shortEnabled)
+                                Spacer(minLength: 0)
+                                previewButton("Eye breaks") { model.preview(.short) }
+                            }
                             Text("Recommended: 20 minutes → 20 seconds, about 20 feet / 6 metres away.").font(.system(size: 10)).foregroundStyle(.secondary)
                         }
                     }
                     Card(padding: 17) {
                         VStack(alignment: .leading, spacing: 15) {
-                            reminderHeader("Movement breaks", subtitle: "A little time away to move.", enabled: $editor.draft.settings.movementEnabled,
-                                           preview: { model.preview(.movement, settings: editor.draft.settings) })
-                            VStack(alignment: .leading, spacing: 12) {
+                            reminderToggle("Movement breaks", subtitle: "A little time away to move.", isOn: $editor.draft.settings.movementEnabled)
+                            HStack(spacing: 20) {
                                 HStack(spacing: 20) {
                                     timingField("Every", text: $editor.draft.movementInterval, unit: "minutes", label: "Movement break interval in minutes")
                                     timingField("For", text: $editor.draft.movementDuration, unit: "minutes", label: "Movement break duration in minutes")
-                                }
-                                Text("Counts screen time. Pauses while you’re away or on a break.")
-                                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                                Divider()
+                                }.disabled(!editor.draft.settings.movementEnabled)
+                                Spacer(minLength: 0)
+                                previewButton("Movement breaks") { model.preview(.movement, settings: editor.draft.settings) }
+                            }
+                            Divider()
+                            VStack(alignment: .leading, spacing: 12) {
                                 Toggle("Choose a random movement for each break", isOn: $editor.draft.settings.randomizeMovement)
                                     .toggleStyle(.checkbox)
                                 Picker("My movement", selection: Binding(
@@ -116,64 +122,80 @@ struct SettingsView: View {
                     }
                     Card(padding: 17) {
                         VStack(alignment: .leading, spacing: 15) {
-                            reminderHeader("Long breaks", subtitle: "Leave your screens behind for a while.", enabled: $editor.draft.settings.longEnabled, preview: { model.preview(.long) })
+                            reminderToggle("Long breaks", subtitle: "Leave your screens behind for a while.", isOn: $editor.draft.settings.longEnabled)
                             HStack(spacing: 20) {
-                                timingField("Every", text: $editor.draft.longInterval, unit: "minutes", label: "Long break interval in minutes")
-                                timingField("For", text: $editor.draft.longDuration, unit: "minutes", label: "Long break duration in minutes")
-                            }.disabled(!editor.draft.settings.longEnabled)
+                                HStack(spacing: 20) {
+                                    timingField("Every", text: $editor.draft.longInterval, unit: "minutes", label: "Long break interval in minutes")
+                                    timingField("For", text: $editor.draft.longDuration, unit: "minutes", label: "Long break duration in minutes")
+                                }.disabled(!editor.draft.settings.longEnabled)
+                                Spacer(minLength: 0)
+                                previewButton("Long breaks") { model.preview(.long) }
+                            }
                             Text("Default: 120 minutes → 1 minute away.").font(.system(size: 10)).foregroundStyle(.secondary)
                         }
                     }
                     Card(padding: 17) {
                         VStack(alignment: .leading, spacing: 15) {
-                            reminderHeader("Blink cues", subtitle: "A small, silent reminder to blink completely.", enabled: $editor.draft.settings.blinkEnabled, previewAllowed: model.snapshot.pendingBreak == nil, preview: { model.previewBlink() })
-                            timingField("Every", text: $editor.draft.blinkInterval, unit: "seconds", label: "Blink cue interval in seconds")
-                                .disabled(!editor.draft.settings.blinkEnabled)
+                            reminderToggle("Blink cues", subtitle: "A small, silent reminder to blink completely.", isOn: $editor.draft.settings.blinkEnabled)
+                            HStack(spacing: 20) {
+                                timingField("Every", text: $editor.draft.blinkInterval, unit: "seconds", label: "Blink cue interval in seconds")
+                                    .disabled(!editor.draft.settings.blinkEnabled)
+                                Spacer(minLength: 0)
+                                previewButton("Blink cues", allowed: model.snapshot.pendingBreak == nil) { model.previewBlink() }
+                            }
                             Text("This is a reminder interval, not a prescribed blink rate.").font(.system(size: 10)).foregroundStyle(.secondary)
                         }
                     }
+                    sectionTitle("Pausing and sound")
                     Card(padding: 17) {
                         VStack(alignment: .leading, spacing: 17) {
-                            Toggle(isOn: $editor.draft.settings.idleDetectionEnabled) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Notice when I’m away").font(.system(size: 13, weight: .medium))
-                                    Text("Pause after 5 minutes without keyboard or pointer activity. Quiet reading can look like absence; turn this off when you prefer awake screen time.")
-                                        .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                                }
-                            }.accessibilityLabel("Notice when I’m away")
+                            settingToggle("Notice when I’m away",
+                                          detail: "Pause after 5 minutes without keyboard or pointer activity. Quiet reading can look like absence; turn this off when you prefer awake screen time.",
+                                          isOn: $editor.draft.settings.idleDetectionEnabled)
                                 .accessibilityHint("Pause after five minutes of input inactivity. Turn off for quiet reading.")
                             Divider()
-                            Toggle("Play a chime when a break finishes", isOn: $editor.draft.settings.completionSoundEnabled).font(.system(size: 13))
-                            Divider()
-                            Toggle("Launch Blink at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
-                                .font(.system(size: 13))
-                            Text("Launch at login applies immediately. Reminder edits apply when you save.")
-                                .font(.system(size: 11)).foregroundStyle(.secondary)
+                            settingToggle("Play a chime when a break finishes", isOn: $editor.draft.settings.completionSoundEnabled)
+                        }
+                    }
+                    sectionTitle("General")
+                    Card(padding: 17) {
+                        VStack(alignment: .leading, spacing: 17) {
+                            settingToggle("Launch Blink at login",
+                                          detail: "Applies immediately. Other settings apply when you save.",
+                                          isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
+                                .accessibilityHint("Applies immediately. Other settings apply when you save.")
                             if model.loginNeedsApproval {
-                                HStack {
+                                HStack(spacing: 20) {
                                     Text("Allow Blink in Login Items to finish enabling this.").font(.system(size: 11)).foregroundStyle(.secondary)
+                                    Spacer(minLength: 0)
                                     Button { model.openLoginSettings() } label: {
                                         Text("Open System Settings").actionTarget()
                                     }.buttonStyle(.bordered).controlSize(.large)
                                 }
                             }
-                        }.toggleStyle(.switch).controlSize(.large)
-                    }
-                    if Bundle.main.object(forInfoDictionaryKey: "BlinkStoreBuild") as? Bool == true {
-                        Button("Import settings…") { importSettings() }
-                            .disabled(editor.hasUnsavedChanges || model.needsStorageReset)
-                        Text("Choose state.json from a previous Blink installation. Review your preferences here, then save to apply them.")
-                            .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            Divider()
+                            Text(model.globalShortcutAvailable
+                                ? "Open Blink from any app with \(model.globalShortcutDescription.label)."
+                                : "The \(model.globalShortcutDescription.label) shortcut is unavailable. Open Blink using its menu bar icon.")
+                                .font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityLabel(model.globalShortcutAvailable
+                                    ? "Open Blink from any app with \(model.globalShortcutDescription.spoken)."
+                                    : "The \(model.globalShortcutDescription.spoken) shortcut is unavailable. Open Blink using its menu bar icon.")
+                            if Bundle.main.object(forInfoDictionaryKey: "BlinkStoreBuild") as? Bool == true {
+                                Divider()
+                                HStack(spacing: 20) {
+                                    Text("Choose state.json from a previous Blink installation. Review your preferences here, then save to apply them.")
+                                        .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                    Spacer(minLength: 0)
+                                    Button { importSettings() } label: { Text("Import settings…").actionTarget() }
+                                        .buttonStyle(.bordered).controlSize(.large)
+                                        .disabled(editor.hasUnsavedChanges || model.needsStorageReset)
+                                }
+                            }
+                        }
                     }
                     Text("Settings and today’s summary stay on this Mac. No camera, microphone, screen recording, account, or telemetry.")
                         .font(.system(size: 11)).foregroundStyle(.secondary).lineSpacing(3)
-                    Text(model.globalShortcutAvailable
-                        ? "Open Blink from any app with \(model.globalShortcutDescription.label)."
-                        : "The \(model.globalShortcutDescription.label) shortcut is unavailable. Open Blink using its menu bar icon.")
-                        .font(.system(size: 11)).foregroundStyle(.secondary).lineSpacing(3)
-                        .accessibilityLabel(model.globalShortcutAvailable
-                            ? "Open Blink from any app with \(model.globalShortcutDescription.spoken)."
-                            : "The \(model.globalShortcutDescription.spoken) shortcut is unavailable. Open Blink using its menu bar icon.")
                 }
                 .padding(.horizontal, 26).padding(.top, 26).padding(.bottom, 20)
             }
@@ -219,19 +241,37 @@ struct SettingsView: View {
         }
     }
 
-    private func reminderHeader(_ title: String, subtitle: String, enabled: Binding<Bool>, previewAllowed: Bool = true, preview: @escaping () -> Void) -> some View {
-        HStack(alignment: .center) {
-            Toggle(isOn: enabled) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.system(size: 14, weight: .semibold))
-                    Text(subtitle).font(.system(size: 11)).foregroundStyle(.secondary)
+    private func sectionTitle(_ text: String) -> some View {
+        SectionEyebrow(text: text).padding(.top, 10).padding(.bottom, -6).accessibilityAddTraits(.isHeader)
+    }
+
+    /// Labels fill the row so every switch on the page shares the trailing edge.
+    private func reminderToggle(_ title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 14, weight: .semibold))
+                Text(subtitle).font(.system(size: 11)).foregroundStyle(.secondary)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }.toggleStyle(.switch).controlSize(.large).accessibilityLabel(title)
+            .accessibilityHint(subtitle)
+    }
+
+    private func settingToggle(_ title: String, detail: String? = nil, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 13, weight: .medium))
+                if let detail {
+                    Text(detail).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-            }.toggleStyle(.switch).controlSize(.large).accessibilityLabel(title)
-                .accessibilityHint(subtitle)
-            Button(action: preview) { Text("Preview").actionTarget() }.buttonStyle(.bordered).controlSize(.large)
-                .accessibilityLabel("Preview \(title.lowercased())")
-                .disabled(model.snapshot.activeBreak != nil || !previewAllowed)
-        }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }.toggleStyle(.switch).controlSize(.large).accessibilityLabel(title)
+    }
+
+    /// Stays available while its reminder is off, so it can be tried before enabling it.
+    private func previewButton(_ title: String, allowed: Bool = true, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text("Preview").actionTarget() }.buttonStyle(.bordered).controlSize(.large)
+            .accessibilityLabel("Preview \(title.lowercased())")
+            .disabled(model.snapshot.activeBreak != nil || !allowed)
     }
 
     private func timingField(_ title: String, text: Binding<String>, unit: String, label: String) -> some View {
