@@ -16,4 +16,4 @@ Blink runs locally and offline. It makes no network requests of its own. Two ref
 - the global shortcut or system activity checks observing more than the [documented behavior](README.md#privacy-and-storage);
 - the release ZIP, checksum, packaging scripts, or [release workflow](.github/workflows/release.yml).
 
-Release downloads are ad-hoc signed and not notarized by Apple, so macOS asks you to approve the app on first launch. That is documented behavior, not a vulnerability. A damaged-app or malware warning is different: please report it together with the download details.
+Release downloads are signed with a Developer ID Application certificate (team `X6ZD3Q5WS4`) and notarized by Apple. On first launch, macOS may ask you to confirm opening an app downloaded from the internet. That is expected. If macOS cannot verify the developer, or reports damage or malware, do not open the app or bypass the warning: please report it together with the download details. Apps you build locally are ad-hoc signed and not notarized, so this does not apply to them.
