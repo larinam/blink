@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -182,6 +183,29 @@ class Changes(unittest.TestCase):
                                 env={**os.environ, "PATH": f"{binary}:{os.environ['PATH']}"}, capture_output=True, text=True)
         self.assertEqual(result.returncode, 128)
         self.assertEqual(result.stdout, "")
+
+
+class WorkflowTriggers(unittest.TestCase):
+    """A pattern that is too broad would silently stop app changes from building."""
+    def ignored(self, path, patterns):
+        # GitHub globs: * stays within one directory, ** crosses them.
+        globs = [re.escape(p).replace(r"\*\*", ".*").replace(r"\*", "[^/]*") for p in patterns]
+        return any(re.fullmatch(glob, path) for glob in globs)
+
+    def test_only_documentation_skips_builds(self):
+        lists = []
+        for workflow in ["ci.yml", "store.yml"]:
+            text = (ROOT / ".github/workflows" / workflow).read_text()
+            blocks = re.findall(r"^    paths-ignore:\n((?:      - .+\n)+)", text, re.MULTILINE)
+            self.assertEqual(len(blocks), 2, f"{workflow} must filter pull_request and push")
+            lists += [re.findall(r"- '(.+)'", block) for block in blocks]
+        self.assertTrue(all(patterns == lists[0] for patterns in lists))
+        for path in ["README.md", "docs/releases.md", "docs/images/blink-menu.jpg", ".github/ISSUE_TEMPLATE/config.yml"]:
+            self.assertTrue(self.ignored(path, lists[0]), path)
+        for path in ["Sources/Blink/App.swift", "Tests/BlinkCoreTests/New.swift", "Tools/make-icon.swift",
+                     "Packaging/INSTALL.md", "Packaging/WhatsNew/1.2.0.txt", "scripts/build.sh", "Package.swift",
+                     "Package.resolved", "LICENSE", ".github/workflows/ci.yml", "unknown.file"]:
+            self.assertFalse(self.ignored(path, lists[0]), path)
 
 
 def make_package(directory, run=12, attempt=1, sha=SHA):

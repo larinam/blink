@@ -9,7 +9,7 @@ There are two channels:
 | Development | A push to `main` that changes the app, its tests, packaging, tools, scripts or workflows | One rolling pre-release on the `development` tag, replaced by each new Development build and never marked Latest |
 | Numbered | A pushed `v<version>` tag | A fixed release for that version, marked Latest; its assets are never replaced |
 
-Pull requests run without signing credentials. A documentation-only push skips publication when no app changes remain since the last Development download.
+Pull requests run without signing credentials. A [documentation-only push](development.md#continuous-integration) starts no build. If an earlier app change failed before publication, rerun its workflow; a later documentation push does not retry it.
 
 ## Automatic signing
 

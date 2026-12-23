@@ -22,7 +22,7 @@ Treat these checks as open for a distributed build unless its verification evide
 - **Recipient installation:** verify a quarantined browser download opens without a security exception, then check onboarding, menu controls, About identity, Quit and relaunch. Follow the [release checklist](releases.md#check-the-recipient-experience).
 - **Process ownership:** exercise the duplicate-startup modal alert; automated lease and contention checks do not cover the alert itself.
 - **Displays and availability (acceptance 5 and 7):** exercise physical lock/unlock, sleep/wake, full-screen workspaces, display connection changes, and dismissible controls on each display after changes to those paths. Check silent completion during sleep as well as ordinary fade completion and safe fallback cleanup.
-- **Workflow changes:** verify the intended PR merge checkout, main-push artifact handoff and Development update, docs-only publication skip, and numbered-tag release behavior on GitHub. Only perform publication checks when authorized; local test stand-ins are not a hosted execution result.
+- **Workflow changes:** verify the intended PR merge checkout, main-push artifact handoff and Development update, docs-only workflow skip, and numbered-tag release behavior on GitHub. Only perform publication checks when authorized; local test stand-ins are not a hosted execution result.
 
 A passing timer test does not establish native acceptance, and an interrupted or partial recording does not establish a full working day.
 

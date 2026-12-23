@@ -1,12 +1,24 @@
 name: CI
 
+# Documentation-only changes need no macOS build. Packaging/*.md ships in the
+# download, so only root Markdown is ignored. Keep both workflows' lists equal.
 on:
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/pull_request_template.md'
   push:
     branches:
       - main
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/pull_request_template.md'
 
 permissions:
   contents: read

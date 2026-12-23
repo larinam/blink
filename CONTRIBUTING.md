@@ -40,7 +40,7 @@ It still registers the global shortcut, so quit any installed Blink first. See [
 - Default runs skip the native UI checks (pointer targets, rendering, blink animation, overlays). If you change interface or overlay code, run the relevant [native UI checks](docs/development.md#native-ui-checks) on an unlocked, awake Mac and say which ones you ran. A green default run does not show that they passed.
 - Keep scheduling logic in `BlinkCore`, which stays Foundation-only and independent of the interface. See [architecture](docs/architecture.md).
 
-The [CI workflow](.github/workflows/ci.yml) runs default tests and builds the ad-hoc-signed release bundle for pull requests targeting `main` and pushes to `main`. Its check is named **Test and build**. Pull requests never publish; app changes merged to `main` update the rolling Development download. CI skips the opt-in desktop checks; include the relevant local results when changing UI code.
+The [CI workflow](.github/workflows/ci.yml) runs default tests and builds the ad-hoc-signed release bundle for pull requests targeting `main` and pushes to `main`. Its check is named **Test and build**. Documentation-only changes skip it. Pull requests never publish; app changes merged to `main` update the rolling Development download. CI skips the opt-in desktop checks; include the relevant local results when changing UI code.
 
 ## Pull requests
 
