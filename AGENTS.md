@@ -18,4 +18,4 @@ actionlint .github/workflows/*.yml
 act pull_request -W .github/workflows/ci.yml -j test-and-build -P xcode-27=-self-hosted
 ```
 
-The second command executes the CI job on the host. The `pull_request` event and `-j test-and-build` select neither the Development publish job nor the release workflow; never run `act push` against `ci.yml` with a real token. Use the native commands in [docs/development.md](docs/development.md) when checking individual steps.
+The second command executes the CI job on the host. The `pull_request` event and `-j test-and-build` do not select the signing and publish jobs; never run `act push` against `ci.yml` with a real token. Use the native commands in [docs/development.md](docs/development.md) when checking individual steps.

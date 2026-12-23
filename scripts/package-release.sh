@@ -2,39 +2,22 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-usage() {
-    echo "Usage: scripts/package-release.sh [expected-version]" >&2
-    echo "       scripts/package-release.sh --development <run>.<attempt> <full-source-sha>" >&2
-    exit 2
-}
 mode=local
 case "${1:-}" in
     --prepare|--notarize) mode="$1"; shift ;;
 esac
-channel=release
-if [[ "${1:-}" == "--development" ]]; then
-    [[ $# -eq 3 ]] || usage
-    channel=development
-    build_id="$2"
-    revision="$3"
-    if [[ ! "$build_id" =~ ^[0-9]+\.[0-9]+$ || ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
-        echo "package-release: development mode needs <run>.<attempt> and a full lowercase commit SHA." >&2
-        exit 2
-    fi
-else
-    [[ $# -le 1 ]] || usage
-fi
-
-version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Packaging/Info.plist)"
-build_number="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Packaging/Info.plist)"
-minimum_macos="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' Packaging/Info.plist)"
-if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ! "$build_number" =~ ^[0-9]+$ \
-    || ! "$minimum_macos" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
-    echo "package-release: Info.plist must contain a numeric major.minor.patch version, build number, and minimum macOS version." >&2
+if [[ $# -ne 0 && $# -ne 2 ]]; then
+    echo "Usage: scripts/package-release.sh [--prepare|--notarize] [<version> <build-number>]" >&2
     exit 2
 fi
-if [[ $channel == release && $# -eq 1 && "$1" != "$version" ]]; then
-    echo "package-release: requested version '$1' does not match Info.plist version '$version'." >&2
+
+# CI supplies the version and build number. Local packages use Info.plist.
+version="${1:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Packaging/Info.plist)}"
+bundle_version="${2:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Packaging/Info.plist)}"
+minimum_macos="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' Packaging/Info.plist)"
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ! "$bundle_version" =~ ^[0-9]+$ \
+    || ! "$minimum_macos" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+    echo "package-release: expected a numeric major.minor.patch version, build number, and minimum macOS version." >&2
     exit 2
 fi
 
@@ -44,30 +27,12 @@ if [[ -n "$(git status --porcelain --untracked-files=all)" ]]; then
     echo "package-release: commit or remove changed and untracked files before packaging." >&2
     exit 2
 fi
-head="$(git rev-parse HEAD)"
-if [[ $channel == development ]]; then
-    if [[ "$revision" != "$head" ]]; then
-        echo "package-release: requested revision $revision is not the checked-out commit $head." >&2
-        exit 2
-    fi
-    bundle_version="$build_number.$build_id"
-    short="${revision:0:12}"
-    archive="Blink-${version}-development.${bundle_version}-${short}-macos-arm64.zip"
-    checksum="SHA256SUMS-development.${bundle_version}-${short}.txt"
-    output_dir="$PWD/build/releases/development"
-    title="Blink $version development build $bundle_version ($short)"
-    note="This Development build was built from the \`main\` branch after its default tests passed. The next Development build replaces it, and it can be less stable than a numbered release."
-    build_id_json="\"$build_id\""
-else
-    revision="$head"
-    bundle_version="$build_number"
-    archive="Blink-${version}-build.${build_number}-macos-arm64.zip"
-    checksum="SHA256SUMS.txt"
-    output_dir="$PWD/build/releases/v$version"
-    title="Blink $version (build $build_number)"
-    note="This numbered release is fixed: its download is never replaced."
-    build_id_json=null
-fi
+revision="$(git rev-parse HEAD)"
+archive="Blink-${version}-build.${bundle_version}-macos-arm64.zip"
+checksum="SHA256SUMS.txt"
+output_dir="$PWD/build/releases/v$version"
+title="Blink $version (build $bundle_version)"
+note="This release is fixed: its download is never replaced."
 if [[ -e "$output_dir" ]]; then
     echo "package-release: $output_dir already exists; move it aside before packaging again." >&2
     exit 3
@@ -86,7 +51,7 @@ if [[ "$mode" != local ]]; then
 fi
 if [[ "$mode" != --notarize ]]; then
     [[ ! -e "$products" ]] || { echo "Build directory already exists" >&2; exit 3; }
-    BLINK_BUILD_DIR="$products" BLINK_BUNDLE_VERSION="$bundle_version" BLINK_CHANNEL="$channel" \
+    BLINK_BUILD_DIR="$products" BLINK_VERSION="$version" BLINK_BUNDLE_VERSION="$bundle_version" BLINK_CHANNEL=release \
         BLINK_SOURCE_REVISION="$revision" scripts/build.sh release
 fi
 bundle="$products/Blink.app"
@@ -95,7 +60,7 @@ check_identity() {
     [[ "$(plutil -extract CFBundleIdentifier raw "$info")" == com.wellkernel.blink &&
        "$(plutil -extract CFBundleShortVersionString raw "$info")" == "$version" &&
        "$(plutil -extract CFBundleVersion raw "$info")" == "$bundle_version" &&
-       "$(plutil -extract BlinkChannel raw "$info")" == "$channel" &&
+       "$(plutil -extract BlinkChannel raw "$info")" == release &&
        "$(plutil -extract BlinkSourceRevision raw "$info")" == "$revision" ]] ||
         { echo "package-release: unexpected bundle identity" >&2; exit 3; }
 }
@@ -160,11 +125,10 @@ fi
 )
 cat > "$staging_root/output/build-info.json" <<JSON
 {
-  "channel": "$channel",
+  "channel": "release",
   "notarized": $notarized,
   "version": "$version",
   "bundle_version": "$bundle_version",
-  "build_id": $build_id_json,
   "source_revision": "$revision",
   "archive": "$archive",
   "checksum": "$checksum",

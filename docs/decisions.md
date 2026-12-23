@@ -58,7 +58,7 @@ Preserve D6's protection of saved data: decode older version-1 states with movem
 
 Sign GitHub downloads with Developer ID, staple the Apple notarization ticket and verify the extracted app before publication. Keep the ad hoc path for local tests. Include the MIT license, a checksum and installation guidance appropriate to each signature.
 
-The owner reviews the commit before signing and public distribution. Approved app changes on `main` replace the rolling Development preview. Version tags produce fixed numbered releases marked Latest. See [release downloads](releases.md).
+The owner reviews the commit before signing and public distribution. Every passing build of `main` becomes a fixed, numbered release marked Latest, so a push to `main` is the approval to publish. See [release downloads](releases.md).
 
 ## D13 — Protect process ownership and retain editor intent
 

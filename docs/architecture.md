@@ -10,7 +10,7 @@ Blink is a dependency-free Swift package targeting macOS 26. The bundle script b
 
 The [release workflows](releases.md) share a protected macOS job that runs `scripts/package-release.sh` to build a fresh stamped bundle, sign it, notarize it and verify the final ZIP. Only separate publisher jobs can write releases.
 
-The [CI workflow](../.github/workflows/ci.yml) tests pull requests and pushes to `main` without secrets. On `main`, `scripts/development-changes.sh` compares app-affecting paths with the `development` tag to decide whether to publish a new preview automatically.
+The [CI workflow](../.github/workflows/ci.yml) tests pull requests and pushes to `main` without secrets. On `main`, `scripts/next-version.sh` chooses the next version from the release tags, and a passing build is signed, notarized and published under it.
 
 | Area | Responsibility | Source |
 | --- | --- | --- |

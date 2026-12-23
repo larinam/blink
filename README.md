@@ -14,7 +14,7 @@ A native macOS menu bar app for small eye breaks, optional movement breaks, comp
 
 ### Homebrew
 
-Install the latest signed and notarized numbered preview on Apple silicon with [Homebrew](https://brew.sh/).
+Install the latest signed and notarized preview on Apple silicon with [Homebrew](https://brew.sh/).
 
 ```sh
 brew install --cask larinam/tap/blink
@@ -24,11 +24,11 @@ Open Blink from Applications. After setup, look for the eye icon in your menu ba
 
 ### Direct download
 
-[GitHub Releases](https://github.com/larinam/blink/releases) offers fixed numbered previews and a rolling [Development preview](https://github.com/larinam/blink/releases/tag/development) from tested builds of `main`. Download the ZIP and checksum file from the same release. The ZIP contains `Blink.app`, installation instructions and the MIT license. Xcode is only needed to build from source.
+[GitHub Releases](https://github.com/larinam/blink/releases) has a numbered preview for every tested build of `main`. Download the ZIP and checksum file from the same release. The ZIP contains `Blink.app`, installation instructions and the MIT license. Xcode is only needed to build from source.
 
-Check the release notes before installing. The new workflow signs downloads with Developer ID and attaches Apple's notarization ticket. Follow the included `INSTALL.md` to verify the checksum, quit Blink, unzip the download and move `Blink.app` into Applications. If macOS cannot verify a notarized build or reports damage or malware, stop and report the problem.
+Check the release notes before installing. CI signs downloads with Developer ID and attaches Apple's notarization ticket. Follow the included `INSTALL.md` to verify the checksum, quit Blink, unzip the download and move `Blink.app` into Applications. If macOS cannot verify a notarized build or reports damage or malware, stop and report the problem.
 
-Find the eye icon in the menu bar after setup. Enable launch at login only after moving the app to its permanent location. The [release guide](docs/releases.md) covers both channels, packaging, and download verification.
+Find the eye icon in the menu bar after setup. Enable launch at login only after moving the app to its permanent location. The [release guide](docs/releases.md) covers versions, packaging, and download verification.
 
 ## Build and run from source
 

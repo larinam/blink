@@ -6,7 +6,7 @@ Please report security issues privately, not in public issues or pull requests. 
 
 ## Supported versions
 
-Blink is maintained on a best-effort basis. Fixes go into `main`, the next Development build, and the next numbered release; earlier releases do not receive backports. Release downloads are previews, as described in [release downloads](docs/releases.md).
+Blink is maintained on a best-effort basis. Fixes go into `main` and the release built from it; earlier releases do not receive backports. Release downloads are previews, as described in [release downloads](docs/releases.md).
 
 ## Scope
 

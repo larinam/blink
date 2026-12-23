@@ -38,8 +38,8 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Packaging/Info.plist)"
-            [[ "$GITHUB_REF" == "refs/tags/v$version" ]]
+            [[ "$GITHUB_REF" =~ ^refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || exit 1
+            export BLINK_VERSION="${BASH_REMATCH[1]}"
           fi
           source scripts/toolchain.sh
           swift test

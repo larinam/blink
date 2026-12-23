@@ -12,7 +12,7 @@ open build/Blink.app
 
 The script generates the icon, includes the MIT license, and verifies the bundle signature. Both configurations overwrite the same bundle. Before replacing a build under a live observation, finish or explicitly stop that recording and preserve its results; binary changes invalidate the trial. Set `BLINK_BUILD_DIR` to a different output directory when a separate app bundle is needed; SwiftPM compilation still uses `.build/`.
 
-For Development and numbered ZIP packages, checksums, and GitHub releases, see [release downloads](releases.md). `scripts/package-release.sh` builds into a fresh temporary directory and leaves the normal `build/Blink.app` untouched.
+For ZIP packages, checksums, and GitHub releases, see [release downloads](releases.md). `scripts/package-release.sh` builds into a fresh temporary directory and leaves the normal `build/Blink.app` untouched.
 
 Bundle metadata lives in `Packaging/Info.plist`; the icon generator is `Tools/make-icon.swift`. Keep generated icons and bundles in `build/`. To verify packaging while Blink is running from that directory, copy the source tree to a temporary directory (excluding `.build/`, `build/`, and `qa-output/`) and run the build there.
 
@@ -59,9 +59,9 @@ Changes limited to root Markdown files, `docs/`, or the issue and pull-request t
 
 The [Store workflow](../.github/workflows/store.yml) runs independently on the same pull requests and pushes. It tests and builds the sandboxed edition without distribution credentials. Pushes to `main` and manual runs retain a verification ZIP for seven days. The automatic build number is the workflow run number. Manual runs accept a specific build number. Neither path submits a build to Apple. To verify the Store job in a separate isolated clone, use `act pull_request -W .github/workflows/store.yml -j candidate -P xcode-27=-self-hosted`.
 
-When app-affecting paths have changed since the `development` tag, a passing `main` run automatically signs, notarizes and publishes the rolling preview. Only **Publish Development download** has `contents: write`. Pull requests run both build checks and skip publishing. See [automatic signing](releases.md#automatic-signing). Native desktop checks remain opt-in.
+A passing `main` run automatically signs, notarizes and publishes a numbered release. Only **Publish release** has `contents: write`. Pull requests run both build checks and skip publishing. See [automatic signing](releases.md#automatic-signing). Native desktop checks remain opt-in.
 
-Follow [AGENTS.md](../AGENTS.md) when verifying workflow changes: use both `actionlint` and `act`. On a Mac with Xcode, run the CI job natively with `act pull_request -W .github/workflows/ci.yml -j test-and-build -P xcode-27=-self-hosted`, using an isolated workspace and no CI secrets. Host mode is not container-isolated. Do not rely on `-n` to prevent execution: act can run native shell steps despite that flag. Keep publishing out of local CI verification: the `pull_request` event and `-j test-and-build` never select the publish job or the release workflow. Local host execution does not establish GitHub-hosted runner or merge-checkout behavior.
+Follow [AGENTS.md](../AGENTS.md) when verifying workflow changes: use both `actionlint` and `act`. On a Mac with Xcode, run the CI job natively with `act pull_request -W .github/workflows/ci.yml -j test-and-build -P xcode-27=-self-hosted`, using an isolated workspace and no CI secrets. Host mode is not container-isolated. Do not rely on `-n` to prevent execution: act can run native shell steps despite that flag. Keep publishing out of local CI verification: the `pull_request` event and `-j test-and-build` never select the signing or publish jobs. Local host execution does not establish GitHub-hosted runner or merge-checkout behavior.
 
 ## Native UI checks
 
