@@ -111,12 +111,12 @@ class NextVersion(unittest.TestCase):
         self.git("commit", "-qm", "fixture", "--allow-empty")
         return self.git("rev-parse", "HEAD")
 
-    def run_script(self, **env):
-        return subprocess.run(["bash", str(self.repo / "scripts/next-version.sh")], env={**os.environ, **env},
+    def run_script(self, *args, **env):
+        return subprocess.run(["bash", str(self.repo / "scripts/next-version.sh"), *args], env={**os.environ, **env},
                               capture_output=True, text=True)
 
-    def next(self):
-        result = self.run_script()
+    def next(self, *args):
+        result = self.run_script(*args)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.strip()
 
@@ -152,6 +152,55 @@ class NextVersion(unittest.TestCase):
         self.git("checkout", "-q", self.first)
         self.assertEqual(self.next(), "")
 
+    def test_builds_use_the_version_their_code_has_or_would_get(self):
+        self.assertEqual(self.next("--for-build"), "1.1.2")
+        self.git("tag", "v1.1.2")
+        second = self.commit("1.1.2")
+        self.assertEqual(self.next("--for-build"), "1.1.3")
+        self.git("tag", "v1.1.3")
+        self.commit("1.1.2")
+        self.git("tag", "v1.1.10")
+        # Released code keeps its own version, however many releases follow it.
+        for commit, expected in ((self.first, "1.1.2"), (second, "1.1.3")):
+            self.git("checkout", "-q", commit)
+            self.assertEqual(self.next("--for-build"), expected)
+        # Once edited it is no longer that release, even if Git is set to hide new files.
+        self.git("config", "status.showUntrackedFiles", "no")
+        (self.repo / "new.swift").write_text("")
+        self.assertEqual(self.next("--for-build"), "1.1.11")
+        self.assertEqual(self.next(), "")
+
+    def test_source_without_its_history_uses_the_app_version(self):
+        self.git("tag", "v1.1.9")
+        copy = self.repo / "copy"
+        for name in ("scripts", "Packaging"):
+            shutil.copytree(self.repo / name, copy / name)
+        result = subprocess.run(["bash", str(copy / "scripts/next-version.sh"), "--for-build"],
+                                capture_output=True, text=True)
+        self.assertEqual((result.returncode, result.stdout), (0, "1.1.2\n"), result.stderr)
+
+    def test_partial_history_never_guesses(self):
+        self.git("tag", "v1.1.2")
+        self.commit("1.1.2")
+        shallow = self.repo / "shallow"
+        subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{self.repo}", str(shallow)], check=True)
+        script = ["bash", str(shallow / "scripts/next-version.sh")]
+        release = subprocess.run(script, capture_output=True, text=True)
+        self.assertEqual((release.returncode, release.stdout), (3, ""))
+        build = subprocess.run([*script, "--for-build"], capture_output=True, text=True)
+        self.assertEqual((build.returncode, build.stdout), (0, "1.1.2\n"))
+        self.assertIn("only part of the history", build.stderr)
+
+    def test_unreadable_repository_stops_the_build(self):
+        (self.repo / ".git/config").write_text("[broken")
+        for args in ((), ("--for-build",)):
+            with self.subTest(args=args):
+                result = self.run_script(*args)
+                self.assertEqual((result.returncode, result.stdout), (128, ""))
+
+    def test_unknown_options_are_rejected(self):
+        self.assertEqual(self.run_script("--build").returncode, 2)
+
     def test_git_errors_stop_the_build(self):
         self.git("tag", "v1.1.2")
         self.commit("1.1.2")
@@ -161,6 +210,31 @@ class NextVersion(unittest.TestCase):
         fake.chmod(0o755)
         result = self.run_script(PATH=f"{fake.parent}:{os.environ['PATH']}")
         self.assertEqual((result.returncode, result.stdout), (128, ""))
+
+
+class BuildNumber(unittest.TestCase):
+    def number(self, *args):
+        result = subprocess.run([str(ROOT / "scripts/build-number.sh"), *args], capture_output=True, text=True)
+        return int(result.stdout) if result.returncode == 0 else None
+
+    def test_rises_with_every_version_and_above_earlier_counters(self):
+        versions = ["1.1.4", "1.1.5", "1.1.10", "1.1.999", "1.2.0", "1.10.0", "2.0.0"]
+        numbers = [self.number(version) for version in versions]
+        self.assertEqual(numbers[1], 1001005)
+        self.assertEqual(numbers, sorted(set(numbers)))
+        # GitHub had reached 19 and the App Store 6 when separate counters ended.
+        self.assertGreater(numbers[0], 19)
+
+    def test_rejects_versions_that_could_collide(self):
+        for args in ([], [""], ["1.1"], ["1.1.1000"], ["1.01.2"], ["v1.1.2"], ["1.1.2-beta"], ["1.1.2", "7"]):
+            with self.subTest(args=args):
+                self.assertIsNone(self.number(*args))
+
+    def test_nothing_else_supplies_a_build_number(self):
+        with (ROOT / "Packaging/Info.plist").open("rb") as plist:
+            self.assertNotIn("CFBundleVersion", plistlib.load(plist))
+        for workflow in (ROOT / ".github/workflows").glob("*.yml"):
+            self.assertNotRegex(workflow.read_text(), r"(?i)run_number|inputs\.build|BUNDLE_VERSION", workflow.name)
 
 
 class WorkflowTriggers(unittest.TestCase):
@@ -194,8 +268,8 @@ class Publication(unittest.TestCase):
         self.root = Path(temp.name)
         self.package = self.root / "package"
         self.package.mkdir()
-        self.archive = "Blink-1.1.3-build.18-macos-arm64.zip"
-        self.info = {"channel": "release", "notarized": True, "version": "1.1.3", "bundle_version": "18",
+        self.archive = "Blink-1.1.3-macos-arm64.zip"
+        self.info = {"channel": "release", "notarized": True, "version": "1.1.3",
                      "source_revision": SHA, "archive": self.archive, "checksum": "SHA256SUMS.txt"}
         (self.package / self.archive).write_bytes(b"fixture")
         self.write_info()
@@ -262,7 +336,8 @@ esac
 
     def test_unverified_package_never_calls_github(self):
         for change in ({"notarized": False}, {"notarized": "true"}, {"channel": "development"}, {"version": "1.1.4"},
-                       {"source_revision": OTHER_SHA}, {"archive": "other.zip"}):
+                       {"source_revision": OTHER_SHA}, {"archive": "other.zip"},
+                       {"archive": "Blink-1.1.3-build.18-macos-arm64.zip"}):
             with self.subTest(change=change):
                 self.write_info(**change)
                 code, _, calls = self.publish()

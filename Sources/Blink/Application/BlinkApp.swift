@@ -183,15 +183,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     @objc private func openSettings() { showPage(.settings) }
-    /// Packaged downloads record their channel and source revision; show them beside the build number.
     @objc private func showAbout() {
-        let info = Bundle.main.infoDictionary ?? [:]
-        var options: [NSApplication.AboutPanelOptionKey: Any] = [:]
-        if let build = info["CFBundleVersion"] as? String, let revision = info["BlinkSourceRevision"] as? String {
-            let channel = info["BlinkChannel"] as? String == "development" ? "Development · " : ""
-            options[.version] = "\(build) · \(channel)\(revision.prefix(7))"
-        }
-        NSApplication.shared.orderFrontStandardAboutPanel(options: options)
+        NSApplication.shared.orderFrontStandardAboutPanel(
+            options: [.version: Self.buildSource(Bundle.main.infoDictionary ?? [:])])
+    }
+    /// Shown in parentheses after the version, where macOS would repeat it as a build number.
+    /// Packaged downloads record the commit they were built from.
+    static func buildSource(_ info: [String: Any]) -> String {
+        (info["BlinkSourceRevision"] as? String).map { String($0.prefix(7)) } ?? "local build"
     }
     @objc private func showCurrentReminder() {
         model.tick(forceInterface: true)

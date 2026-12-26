@@ -10,7 +10,7 @@ scripts/build.sh debug     # debug bundle at the same path
 open build/Blink.app
 ```
 
-The script generates the icon, includes the MIT license, and verifies the bundle signature. Both configurations overwrite the same bundle. Before replacing a build under a live observation, finish or explicitly stop that recording and preserve its results; binary changes invalidate the trial. Set `BLINK_BUILD_DIR` to a different output directory when a separate app bundle is needed; SwiftPM compilation still uses `.build/`.
+The script generates the icon, includes the MIT license, and verifies the bundle signature. Local builds take their [version](releases.md#versions) from the Git tags. Both configurations overwrite the same bundle. Before replacing a build under a live observation, finish or explicitly stop that recording and preserve its results; binary changes invalidate the trial. Set `BLINK_BUILD_DIR` to a different output directory when a separate app bundle is needed; SwiftPM compilation still uses `.build/`.
 
 For ZIP packages, checksums, and GitHub releases, see [release downloads](releases.md). `scripts/package-release.sh` builds into a fresh temporary directory and leaves the normal `build/Blink.app` untouched.
 
@@ -31,10 +31,10 @@ Older builds without the lease do not coordinate with it. Quit them before testi
 
 ## Mac App Store and TestFlight
 
-Both editions use the Swift package on `main`. To build a sandboxed candidate from the same checkout as the direct download, supply a positive build number and a fresh output directory.
+Both editions use the Swift package on `main`. To build a sandboxed candidate from the same checkout as the direct download, supply a fresh output directory.
 
 ```sh
-BLINK_BUILD_DIR="$(mktemp -d)" BLINK_BUNDLE_VERSION=1 scripts/build-store.sh
+BLINK_BUILD_DIR="$(mktemp -d)" scripts/build-store.sh
 ```
 
 The [Store script](../scripts/build-store.sh) calls the regular release build, adds Store metadata and the privacy manifest, then signs ad hoc with the sandbox and read-only access to user-selected files. It checks the signature and the sandbox entitlement. TestFlight and the Mac App Store require separate distribution signing and an installer package. The direct and Homebrew editions use Developer ID signing and notarization.
@@ -57,7 +57,7 @@ The [CI workflow](../.github/workflows/ci.yml) runs on pull requests targeting `
 
 Changes limited to root Markdown files, `docs/`, or the issue and pull-request templates start neither this workflow nor the Store workflow. `Packaging/INSTALL.md` ships in the download, so it still triggers both. Do not make either workflow a required check: GitHub leaves path-skipped checks pending, which blocks merging.
 
-The [Store workflow](../.github/workflows/store.yml) runs independently on the same pull requests and pushes. It tests and builds the sandboxed edition without distribution credentials. Pushes to `main` and manual runs retain a verification ZIP for seven days. The automatic build number is the workflow run number. Manual runs accept a specific build number. Neither path submits a build to Apple. To verify the Store job in a separate isolated clone, use `act pull_request -W .github/workflows/store.yml -j candidate -P xcode-27=-self-hosted`.
+The [Store workflow](../.github/workflows/store.yml) runs independently on the same pull requests and pushes. It tests and builds the sandboxed edition without distribution credentials. Pushes to `main` and manual runs retain a verification ZIP for seven days. Every run takes its version from the commit, as the [release guide](releases.md#versions) explains. No run submits a build to Apple. To verify the Store job in a separate isolated clone, use `act pull_request -W .github/workflows/store.yml -j candidate -P xcode-27=-self-hosted`.
 
 A passing `main` run automatically signs, notarizes and publishes a numbered release. Only **Publish release** has `contents: write`. Pull requests run both build checks and skip publishing. See [automatic signing](releases.md#automatic-signing). Native desktop checks remain opt-in.
 

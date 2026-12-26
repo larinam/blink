@@ -8,8 +8,8 @@ body:
   - type: input
     id: build
     attributes:
-      label: Blink version and build
-      description: Copy these from About Blink, or use the downloaded ZIP filename if the app cannot open. For a source build, include the commit if known.
+      label: Blink version
+      description: Copy the full version line from About Blink, or use the downloaded ZIP filename if the app cannot open. For a source build, include the commit if known.
     validations:
       required: true
   - type: input

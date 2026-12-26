@@ -15,7 +15,7 @@ fi
 jq -e --arg sha "$GITHUB_SHA" --arg version "$version" '
     .channel == "release" and .source_revision == $sha and .version == $version and
     .notarized == true and .checksum == "SHA256SUMS.txt" and
-    .archive == ("Blink-" + $version + "-build." + .bundle_version + "-macos-arm64.zip")
+    .archive == ("Blink-" + $version + "-macos-arm64.zip")
 ' build-info.json >/dev/null || { echo "publish-release: the package does not match this build." >&2; exit 1; }
 archive="$(jq -er .archive build-info.json)"
 [[ "$(shasum -a 256 "$archive")" == "$(cat SHA256SUMS.txt)" ]] \

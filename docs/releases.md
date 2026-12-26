@@ -16,11 +16,17 @@ If several pushes arrive while a build is running, GitHub keeps only the newest 
 
 ## Versions
 
-[`scripts/next-version.sh`](../scripts/next-version.sh) adds one to the patch number of the highest `v<version>` tag. The build number is the CI run number. CI stamps both into the app, so `Packaging/Info.plist` needs no change for a normal release.
+[`scripts/next-version.sh`](../scripts/next-version.sh) adds one to the patch number of the highest `v<version>` tag. CI stamps it into the app, so `Packaging/Info.plist` needs no change for a normal release.
+
+**The version is the only number to track.** GitHub, Homebrew and the Mac App Store all use it, and a released version always means one commit. macOS and the App Store also require a build number that keeps rising, so [`scripts/build-number.sh`](../scripts/build-number.sh) calculates one from the version: 1.1.5 becomes 1001005. Never set it separately. Each part of a version must stay below 1000.
+
+Because the build number follows the version, Apple accepts each version only once. If Apple rejects an uploaded build, ship the fix as the next version.
+
+Local builds use the first release that contains their commit, or the version they would get next. Run `git fetch --tags` first so the script knows the latest release. An edited checkout counts as new code. Without tags or full history the script warns and uses the version in `Packaging/Info.plist`.
 
 To start a new minor or major series, set `CFBundleShortVersionString` in `Packaging/Info.plist` to a higher version, such as `1.2.0`, and push it. That build uses the exact version and later builds count up from it. Do not create version tags by hand: publishing creates the tag, and an existing one blocks that version.
 
-**About Blink** shows the version, build number and short commit.
+**About Blink** shows the version and the short commit, such as “1.1.5 (1dcaa2c)”, or “local build” instead of the commit.
 
 For custom Mac App Store release notes, set the version in `Packaging/Info.plist` and add `Packaging/WhatsNew/<version>.txt` in the same push. Otherwise the Store shows public commit summaries since the previous Store version. Keep the Store description, privacy disclosures and screenshots current.
 
@@ -43,7 +49,7 @@ If signing fails or Apple takes longer than 45 minutes, the workflow stops befor
 
 If only publication fails, retry the failed job while the verified artifact is retained (seven days). [`scripts/publish-release.sh`](../scripts/publish-release.sh) does nothing if the release is already public, and refuses a version that is taken or older than the newest release. In that case rerun the whole workflow: it chooses a new version, or stops if a newer release already contains the commit.
 
-After publication the [sandboxed workflow](../.github/workflows/store.yml) builds the Store edition from the release tag and takes its version from that tag. The publisher's Mac starts it with a fresh Store build number, verifies the artifact, then signs, uploads and submits it separately. The Store signing identities and App Manager key stay off GitHub.
+After publication the [sandboxed workflow](../.github/workflows/store.yml) builds the Store edition from the release tag and takes its version from that tag. The publisher's Mac starts it, verifies the artifact, then signs, uploads and submits it separately. The Store signing identities and App Manager key stay off GitHub.
 
 ## Build a package locally
 
@@ -51,21 +57,21 @@ Local packaging produces ad hoc test ZIPs with `"notarized": false`, which the p
 
 ```sh
 swift test
-scripts/package-release.sh           # version and build from Packaging/Info.plist
-scripts/package-release.sh 1.1.3 18  # illustrative version and build number
+scripts/package-release.sh        # the version this code has or would get
+scripts/package-release.sh 1.2.0  # illustrative version
 ```
 
 A package writes:
 
 ```text
 build/releases/v<version>/
-  Blink-<version>-build.<build>-macos-arm64.zip
+  Blink-<version>-macos-arm64.zip
   SHA256SUMS.txt
   release-notes.md
   build-info.json
 ```
 
-Local test ZIPs use [local installation notes](../Packaging/INSTALL-local.md). The manifest records notarization status, channel, version, bundle version, source commit and asset names.
+Local test ZIPs use [local installation notes](../Packaging/INSTALL-local.md). The manifest records notarization status, channel, version, source commit and asset names.
 
 Packaging builds a fresh bundle in a temporary directory under `build/`, leaving `build/Blink.app` and the installed app untouched. It checks arm64 architecture and the ad-hoc signature, extracts the ZIP, verifies the extracted signature, executable permissions, executable bytes, build identity, license and instructions, then checks the archive checksum. It does not launch the app or access saved settings. The script refuses to overwrite an existing output directory; move a local package aside before packaging again.
 
@@ -75,4 +81,4 @@ Use a browser to download the ZIP and checksum. Verify the checksum, unzip the a
 
 Investigate unexpected warnings using [Apple's first-launch guidance](https://support.apple.com/en-us/102445). Preserve the download and error details.
 
-Record the version/build, source commit, and exact downloaded checksum with the [verification evidence](verification.md#report-a-verification-run). Local ZIP round-trip checks are packaging evidence; they do not establish browser-download behavior, native UI acceptance, or the full working-day trial. Default tests also skip opt-in desktop checks.
+Record the version, source commit, and exact downloaded checksum with the [verification evidence](verification.md#report-a-verification-run). Local ZIP round-trip checks are packaging evidence; they do not establish browser-download behavior, native UI acceptance, or the full working-day trial. Default tests also skip opt-in desktop checks.

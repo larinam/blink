@@ -3,8 +3,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/toolchain.sh
-: "${BLINK_BUNDLE_VERSION:?Supply a unique App Store Connect build number}"
-[[ "$BLINK_BUNDLE_VERSION" =~ ^[1-9][0-9]*$ ]] || exit 2
 export BLINK_BUILD_DIR="${BLINK_BUILD_DIR:-$PWD/build/store}"
 export BLINK_CHANNEL=release
 export BLINK_SOURCE_REVISION="$(git rev-parse HEAD)"

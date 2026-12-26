@@ -8,7 +8,7 @@ Blink is preview software. Automated checks cover deterministic behavior and pac
 | --- | --- | --- |
 | [Core suites](../Tests/BlinkCoreTests) | Deterministic portions of [acceptance 1–6](requirements.md#quality-and-acceptance-criteria): schedules, reminder priority, actions and counters, absence credit, quiet mode, persistence, and simulated day transitions. | Simulated clocks and state transitions do not exercise physical lock, sleep, displays, or native controls. |
 | [App suites](../Tests/BlinkAppTests) | Availability integration, storage and state-directory ownership, Settings drafts, announcement decisions, and keyboard-layout translation. | Default execution skips the opt-in native UI checks. Announcement tests do not establish actual VoiceOver speech or braille output. |
-| [Release automation checks](../scripts/test-release-workflows.py) | Change detection, notarization failure handling, package identity and rolling publication. | Local stand-ins cannot verify live services or artifact transfer. |
+| [Release automation checks](../scripts/test-release-workflows.py) | Versions and build numbers, change detection, notarization failure handling, package identity and publication. | Local stand-ins cannot verify live services or artifact transfer. |
 | [Package verification](../scripts/package-release.sh) | Fresh arm64 bundle, extracted signature and identity, executable bytes, license, instructions and checksum. Protected builds also require a stapled ticket and Gatekeeper acceptance. | Local test packages use ad hoc signatures. Packaging does not launch the app or reproduce browser quarantine. |
 
 CI runs the default tests and builds or packages the app. Check the relevant GitHub run for its result. Follow [AGENTS.md](../AGENTS.md) when changing workflows; local execution does not establish GitHub-hosted behavior.
@@ -34,7 +34,7 @@ Sleep and display-sleep flags depend on workspace notifications. `AvailabilityCl
 
 Keep results with the evidence in an ignored `qa-output/` directory, pull request, or release report. Record:
 
-- Source revision, version/build, channel, and binary or downloaded ZIP checksum.
+- Source revision, version, channel, and binary or downloaded ZIP checksum.
 - macOS/toolchain, display or session prerequisites, commands, and relevant output.
 - Passed, failed, skipped, simulated, and untested checks, with their limits.
 
