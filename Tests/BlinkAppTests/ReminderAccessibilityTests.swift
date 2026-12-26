@@ -38,6 +38,16 @@ struct ReminderAccessibilityTests {
         #expect(spoken == ["Movement break complete."])
     }
 
+    @Test("The day's first completion adds the break day to the same announcement")
+    func newBreakDay() {
+        var spoken: [String] = []
+        let announcer = ReminderAnnouncer { spoken.append($0) }
+        announcer.completed(.short, newBreakDay: 13, unavailable: true)
+        #expect(spoken.isEmpty)
+        announcer.completed(.short, newBreakDay: 13, unavailable: false)
+        #expect(spoken == ["Eye break complete. Break day 13."])
+    }
+
     @Test("An explicitly started break can announce completion during quiet mode")
     func manualQuietCompletion() {
         var spoken: [String] = []

@@ -32,6 +32,7 @@ final class OverlayController {
     private var promptSettings: AppSettings?
     private var dimmers: [NSPanel] = []
     private var breakPanels: [NSPanel] = []
+    private var breakDayPanel: NSPanel?
     private var blinkPanel: NSPanel?
     private var blinkDismiss: Timer?
     private var blinkIsPreview = false
@@ -47,6 +48,7 @@ final class OverlayController {
         guard prompt == nil || promptKind != kind || promptSettings != settings else { return }
         dismissPrompt()
         dismissBlink()
+        dismissBreakDay()
         let panel = makePanel(size: NSSize(width: 356, height: 254))
         panel.contentView = NSHostingView(rootView: BreakPromptView(kind: kind, settings: settings,
             start: { [weak self] in self?.onStart?(kind) },
@@ -82,6 +84,7 @@ final class OverlayController {
         showingBreak = true
         dismissPrompt()
         dismissBlink()
+        dismissBreakDay()
         createBreakWindows(focusControls: true)
     }
 
@@ -95,6 +98,7 @@ final class OverlayController {
         guard !showingBreak else { return }
         dismissPrompt()
         dismissBlink()
+        dismissBreakDay()
         state.kind = kind
         state.settings = settings
         state.remaining = 5
@@ -120,11 +124,31 @@ final class OverlayController {
         state.isPreview = false
     }
 
+    /// The day's first completed break. Like a cue it ignores clicks and never takes focus;
+    /// the caller decides how long it stays.
+    func showBreakDay(_ breakDay: Int) {
+        guard !showingBreak, prompt == nil, breakDayPanel == nil else { return }
+        dismissBlink()
+        let panel = makePanel(size: BreakDayView.size)
+        panel.ignoresMouseEvents = true
+        panel.contentView = NSHostingView(rootView: BreakDayView(breakDay: breakDay))
+        positionPrompt(panel)
+        breakDayPanel = panel
+        panel.orderFrontRegardless()
+    }
+
+    func dismissBreakDay() {
+        breakDayPanel?.orderOut(nil)
+        breakDayPanel = nil
+    }
+
     func showBlink(isPreview: Bool = false) {
         guard !showingBreak, prompt == nil else { return }
-        // Very short configured intervals must not keep restarting a visible cue.
-        guard isPreview || blinkPanel == nil else { return }
+        // Very short configured intervals must not keep restarting a visible cue, and a
+        // cue must not cover the break day card, which uses the same corner.
+        guard isPreview || (blinkPanel == nil && breakDayPanel == nil) else { return }
         dismissBlink()
+        dismissBreakDay()
         blinkIsPreview = isPreview
         // Drawn only after the guards above, so discarded arrivals do not use up a variant.
         let variant = blinkVariants.next()
@@ -197,12 +221,14 @@ final class OverlayController {
             createBreakWindows(focusControls: false)
         }
         if let prompt { positionPrompt(prompt) }
+        if let breakDayPanel { positionPrompt(breakDayPanel) }
     }
 
     func hideAll() {
         endPreview()
         dismissPrompt()
         dismissBlink()
+        dismissBreakDay()
     }
 
     private func createBreakWindows(focusControls: Bool) {
@@ -297,6 +323,26 @@ struct BreakPromptView: View {
         .background(BlinkStyle.canvas, in: RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(.primary.opacity(0.08)))
         .tint(BlinkStyle.accent)
+    }
+}
+
+/// Shown after the first completed break of the day, when the break day count goes up.
+struct BreakDayView: View {
+    static let size = CGSize(width: 232, height: 70)
+    let breakDay: Int
+    var body: some View {
+        HStack(spacing: 12) {
+            EyeMark(size: 38)
+            VStack(alignment: .leading, spacing: 3) {
+                // Verbatim, so the number matches the menu instead of gaining a separator.
+                Text(verbatim: "Break day \(breakDay)").font(.system(size: 17, weight: .semibold, design: .rounded)).monospacedDigit()
+                Text("First break today.").font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+        }
+        .padding(16).frame(width: Self.size.width, height: Self.size.height, alignment: .leading)
+        .background(BlinkStyle.canvas, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.08)))
+        .accessibilityElement(children: .combine)
     }
 }
 

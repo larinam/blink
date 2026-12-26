@@ -26,10 +26,11 @@ final class ReminderAnnouncer {
 
     func settingsSaved() { speak("Settings saved.") }
 
-    func completed(_ kind: BreakKind, unavailable: Bool) {
+    func completed(_ kind: BreakKind, newBreakDay: Int? = nil, unavailable: Bool) {
         // Quiet mode still permits explicitly started breaks and their chime.
         // Give VoiceOver the same completion signal for those voluntary breaks.
-        if !unavailable { speak("\(kind.title) complete.") }
+        guard !unavailable else { return }
+        speak("\(kind.title) complete." + (newBreakDay.map { " Break day \($0)." } ?? ""))
     }
 
     private static func post(_ text: String) {

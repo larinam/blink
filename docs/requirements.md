@@ -73,6 +73,7 @@ Present these defaults as supportive habits, without promising prevention or tre
 - Describe completion as a finished timer, without claiming that gaze, blinking, or actual rest was verified.
 - Natural absences affect scheduling but do not count as completed guided breaks.
 - Show in the menu a running count of break days: days with at least one completed guided break. Never decrease or reset it, describe it as consecutive, or mention missed days.
+- When the count goes up, show it once on a small card that ignores clicks and never takes focus. Keep the card until a few seconds after the user returns to the keyboard or pointer. If the break finished while the Mac was unavailable, show the card on return that day. Omit it in quiet mode, and let any break, prompt, or preview replace it.
 - Keep settings, timer state, today’s counters, and the break day count locally. Retain no historical daily records, including which days were counted.
 - Refuse a second process using the same state directory before it can load or save state; distinct development directories remain independent.
 - Require no account, backend, telemetry, camera, microphone, or screen recording.

@@ -20,6 +20,14 @@ Send feedback has its own full-width menu row and opens the Feedback page, also 
 
 A started break has a click-through dimmer and a separate countdown/control panel on every connected display. End break remains accessible; Escape ends a focused break. The dimming layer leaves the workspace clickable. Display changes rebuild active break windows; lock/sleep hides overlays while the engine maintains countdown state. Break previews close after five seconds; blink previews use the normal three-second cue. Neither affects summary counters.
 
+## Break day card
+
+The day's first completed break shows a 232 × 70-point card with “Break day 13” and “First break today.” It appears where prompts do, at the top right of the pointer's display, without animation, dimming, or buttons. It ignores clicks and cannot become key. Later breaks that day end as usual.
+
+A break ends while the user is looking away, so the card waits for keyboard or pointer input and closes about four seconds later. It hides while the user is idle or the Mac is unavailable, then appears again on return. With away detection off, it closes after five minutes without input. Quiet mode, midnight, a started break, or a due prompt ends it for good; a preview hides it only while the preview is open. Scheduled blink cues are discarded while it is visible, because they use the same corner.
+
+VoiceOver hears the count in the completion announcement: “Eye break complete. Break day 13.” That announcement still follows the rules below, so a break that finishes while the Mac is unavailable shows the card on return without speech. [BreakDayNotice.swift](../Sources/Blink/Application/BreakDayNotice.swift) owns the timing.
+
 ## Pointer targets and accessibility
 
 Menu/reminder actions, sidebar rows, and guide links have measured 44-point-high targets. Padding and interaction shapes belong inside native labels, making the padded region actionable. Secondary actions have visible borders; Snooze and Skip occupy a separate row beneath Start. Sidebar rows use full-width targets and hover feedback. Quiet until resumed uses an infinity button with a descriptive accessibility label and tooltip.

@@ -35,6 +35,8 @@ final class AppModel: ObservableObject {
     private var availability: AvailabilityClock
     private var lastPersist: TimeInterval = 0
     private var unavailable = false
+    private var breakDayNotice = BreakDayNotice()
+    private var elapsedTime: TimeInterval { seconds(origin.duration(to: clock.now)) }
 
     init(store: StateStore = StateStore(), announcements: ReminderAnnouncer = ReminderAnnouncer(),
          monitor: SystemMonitor = SystemMonitor()) {
@@ -84,19 +86,25 @@ final class AppModel: ObservableObject {
 
     func tick(forceInterface: Bool = false) {
         let now = Date()
-        let time = seconds(origin.duration(to: clock.now))
+        let time = elapsedTime
         unavailable = monitor.isUnavailable
         let suspendingTime = seconds(suspendingOrigin.duration(to: suspendingClock.now))
         let interval = availability.sample(time: time, suspendingTime: suspendingTime, isUnavailable: unavailable)
+        let previousBreakDays = engine.snapshot.breakDays
         let effects = engine.tick(now: now, elapsed: interval.elapsed, unavailableElapsed: interval.unavailableElapsed,
                                   idleSeconds: monitor.idleSeconds, isUnavailable: unavailable)
+        // Compared rather than taken from an effect: a break that finishes while the Mac is
+        // locked has no effect, and its card should still greet the user on return.
+        let breakDays = engine.snapshot.breakDays
+        let isNewBreakDay = breakDays > previousBreakDays
+        if isNewBreakDay { breakDayNotice.breakDayAdded() }
         publish(persist: time - lastPersist >= 15 || !effects.isEmpty, forceInterface: forceInterface)
         if time - lastPersist >= 15 { lastPersist = time }
         for effect in effects {
             switch effect {
             case .blink: overlays.showBlink()
             case .breakCompleted(let kind):
-                announcements.completed(kind, unavailable: unavailable)
+                announcements.completed(kind, newBreakDay: isNewBreakDay ? breakDays : nil, unavailable: unavailable)
                 if snapshot.settings.completionSoundEnabled && !unavailable {
                     NSSound(named: "Glass")?.play()
                 }
@@ -234,6 +242,12 @@ final class AppModel: ObservableObject {
             overlays.dismissBreak()
             if let pending = current.pendingBreak { overlays.showPrompt(pending, settings: current.presentationSettings) }
             else { overlays.dismissPrompt() }
+        }
+        if breakDayNotice.update(current, time: elapsedTime, idleSeconds: monitor.idleSeconds,
+                                 canPresent: !unavailable && !overlays.isPreviewing) {
+            overlays.showBreakDay(current.breakDays)
+        } else {
+            overlays.dismissBreakDay()
         }
         let openHint = globalShortcutAvailable
             ? "Press \(globalShortcutDescription.spoken) to open Blink."
