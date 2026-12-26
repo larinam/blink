@@ -1,12 +1,12 @@
 # Blink privacy policy
 
-Effective 20 December 2026
+Effective 26 December 2026
 
 Blink is a Mac menu bar app by Anton Larin. It works offline and needs no account. Blink sends no usage data to the developer. It has no ads, trackers, analytics services or third-party SDKs.
 
 ## What stays on your Mac
 
-Blink stores your preferences, reminder progress and daily break counts locally. The daily summary resets at local midnight. If you enable inactivity detection, Blink asks macOS how long it has been since keyboard or pointer activity. It does not record keys, capture your screen, use your camera or microphone, or track your movements. The global shortcut registers a single key combination with macOS.
+Blink stores your preferences, reminder progress, daily break counts and the total number of days with a finished break locally. The daily summary resets at local midnight. The total stays until you erase it and doesn't record which days it includes. If you enable inactivity detection, Blink asks macOS how long it has been since keyboard or pointer activity. It does not record keys, capture your screen, use your camera or microphone, or track your movements. The global shortcut registers a single key combination with macOS.
 
 To erase saved preferences and progress, quit Blink and delete the relevant state.json file in Finder. Use Go → Go to Folder and enter the directory for your edition.
 

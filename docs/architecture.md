@@ -25,7 +25,7 @@ The [CI workflow](../.github/workflows/ci.yml) tests pull requests and pushes to
 
 `BlinkCore` imports Foundation only. The adapter supplies wall time, elapsed duration, unavailable duration, input inactivity, and current availability to `tick`. The engine does not observe the OS, start timers, render, or access disk. Tests inject these inputs and a calendar.
 
-The engine exposes `state` for persistence and `snapshot` for presentation. The snapshot includes settings, today's counters, status, remaining schedule time, presentable pending break, active countdown, and quiet status. Persistent UI follows the snapshot; `.blink` and `.breakCompleted` are transient effects. The adapter plays a completion sound only when enabled and available.
+The engine exposes `state` for persistence and `snapshot` for presentation. The snapshot includes settings, today's counters, the break day count, status, remaining schedule time, presentable pending break, active countdown, and quiet status. Persistent UI follows the snapshot; `.blink` and `.breakCompleted` are transient effects. The adapter plays a completion sound only when enabled and available.
 
 User actions tick first, apply an engine command, then publish and save. Preview windows are presentation state and never add completions, skips, or snoozes. Launch-at-login status comes from the OS and is outside `AppSettings`.
 

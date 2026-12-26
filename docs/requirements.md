@@ -72,7 +72,8 @@ Present these defaults as supportive habits, without promising prevention or tre
 - Ending a started break early counts as skipped; each snooze action is counted separately.
 - Describe completion as a finished timer, without claiming that gaze, blinking, or actual rest was verified.
 - Natural absences affect scheduling but do not count as completed guided breaks.
-- Keep settings, timer state, and today’s counters locally. Retain no historical daily records.
+- Show in the menu a running count of break days: days with at least one completed guided break. Never decrease or reset it, describe it as consecutive, or mention missed days.
+- Keep settings, timer state, today’s counters, and the break day count locally. Retain no historical daily records, including which days were counted.
 - Refuse a second process using the same state directory before it can load or save state; distinct development directories remain independent.
 - Require no account, backend, telemetry, camera, microphone, or screen recording.
 
@@ -95,7 +96,7 @@ Present these defaults as supportive habits, without promising prevention or tre
 - An unanswered prompt remains available without repeated animations, sounds, or automatic countdown starts.
 - After quiet mode or inactivity ends, allow ten seconds before showing an overdue prompt. Show only the highest-priority due break; never replay a backlog.
 - Preserve settings, counters, and schedule progress across relaunches. Time while the app was closed is neither counted screen time nor credited rest.
-- Reset today’s summary at local midnight without resetting ongoing break schedules.
+- Reset today’s summary at local midnight without resetting ongoing break schedules or the break day count.
 
 ## Quality and acceptance criteria
 

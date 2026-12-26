@@ -1,6 +1,6 @@
 # Important decisions
 
-D1–D13 record settled choices in the current source and the reasons to preserve them. They do not state which build is installed or accepted; see [verification](verification.md).
+D1–D14 record settled choices in the current source and the reasons to preserve them. They do not state which build is installed or accepted; see [verification](verification.md).
 
 ## D1 — Keep scheduling deterministic
 
@@ -67,3 +67,9 @@ Acquire an OS-backed lease on the selected state directory before constructing t
 Keep the Settings editor in a window-owned session and reuse its hosting view. Navigation and window close/reopen preserve even invalid partial input without applying it. Drafts last until app termination and are not added to persisted engine state. Save applies reminder edits, while launch-at-login remains immediate with explicit UI copy.
 
 Keep scheduled reminders nonfocused while requesting transition-only accessibility announcements. Quiet/unavailable states suppress automatic prompt speech; explicit breaks retain their completion signal during quiet, matching existing chime semantics. Blink cues and previews remain silent. Preserve the existing registered physical shortcut and update its visual/spoken label from the current keyboard layout's Command table, rather than claiming the key is always B or observing ordinary input. See [interface behavior](interface.md) and [architecture](architecture.md).
+
+## D14 — Count break days instead of streaks
+
+Show encouragement as one total that cannot be lost. A streak needs rules for weekends, absences, quiet mode, and skipped breaks, and every such rule can take something away. The first completed guided break in a local day adds one; nothing subtracts. Skips, snoozes, early ends, and natural absences leave it alone.
+
+Store only the number, so Blink still keeps no history of individual days. It follows today's counters exactly: a completion that the counters do not record, such as one found after midnight on wake, adds no break day. Older version-1 states decode with zero, raised to one when their saved summary already contains a completion. See [R7](requirements.md#functional-requirements) and [BreakDayTests.swift](../Tests/BlinkCoreTests/BreakDayTests.swift).

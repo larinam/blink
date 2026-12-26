@@ -194,7 +194,7 @@ struct SettingsView: View {
                             }
                         }
                     }
-                    Text("Settings and today’s summary stay on this Mac. No camera, microphone, screen recording, account, or telemetry.")
+                    Text("Settings, today’s summary, and your break day count stay on this Mac. No camera, microphone, screen recording, account, or telemetry.")
                         .font(.system(size: 11)).foregroundStyle(.secondary).lineSpacing(3)
                 }
                 .padding(.horizontal, 26).padding(.top, 26).padding(.bottom, 20)

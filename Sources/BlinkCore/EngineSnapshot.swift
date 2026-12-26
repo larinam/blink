@@ -37,6 +37,8 @@ public struct EngineSnapshot: Equatable, Sendable {
     }
 
     public let summary: DailySummary
+    /// Days with at least one completed guided break, today included. Never decreases.
+    public let breakDays: Int
     public let status: EngineStatus
     public let shortRemaining: TimeInterval
     public let longRemaining: TimeInterval
@@ -53,6 +55,7 @@ public struct EngineSnapshot: Equatable, Sendable {
         settings: AppSettings,
         randomMovement: MovementActivity? = nil,
         summary: DailySummary,
+        breakDays: Int = 0,
         status: EngineStatus,
         shortRemaining: TimeInterval,
         longRemaining: TimeInterval,
@@ -65,6 +68,7 @@ public struct EngineSnapshot: Equatable, Sendable {
         self.settings = settings
         self.randomMovement = randomMovement
         self.summary = summary
+        self.breakDays = breakDays
         self.status = status
         self.shortRemaining = shortRemaining
         self.longRemaining = longRemaining

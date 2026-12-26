@@ -74,6 +74,15 @@ extension EngineSnapshot {
         }
     }
 
+    /// The menu's running status. Counts break days without calling them consecutive, and
+    /// says nothing about days or breaks that were missed.
+    var breakDaysText: String {
+        let today = summary.completed
+        if today > 0 { return "Break day \(breakDays) · \(today) \(today == 1 ? "break" : "breaks") today" }
+        if breakDays > 0 { return "\(breakDays) break \(breakDays == 1 ? "day" : "days") so far" }
+        return "A little space between screens."
+    }
+
     var nextScheduledBreak: BreakKind? {
         BreakKind.allCases.filter { settings.isEnabled($0) }.min { first, second in
             let lhs = remaining(for: first), rhs = remaining(for: second)

@@ -167,7 +167,7 @@ struct MenuView: View {
 
     private var statusText: String {
         switch model.snapshot.status {
-        case .running: "A little space between screens."
+        case .running: model.snapshot.breakDaysText
         case .quiet: "Quiet mode · screen time still counts"
         case .idle: "Away · timers paused"
         case .onBreak: "Take your time."
@@ -212,7 +212,7 @@ struct TodayView: View {
                 .font(.system(size: 12)).foregroundStyle(.secondary).lineSpacing(3)
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "lock.shield").foregroundStyle(BlinkStyle.accent)
-                Text("Only today is kept. Your counters reset at local midnight, and your data stays on this Mac. No account, camera, or cloud.")
+                Text("These counters reset at local midnight. Blink also keeps a running count of days with a finished break, but not which days. Everything stays on this Mac. No account, camera, or cloud.")
                     .font(.system(size: 12)).foregroundStyle(.secondary).lineSpacing(3)
             }
             Spacer(minLength: 0)

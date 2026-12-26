@@ -56,6 +56,9 @@ public struct DailySummary: Codable, Equatable, Sendable {
         )
     }
 
+    /// Guided breaks of every kind whose timer ran to completion.
+    public var completed: Int { shortCompleted + movementCompleted + longCompleted }
+
     public func covers(_ now: Date, calendar: Calendar = .current) -> Bool {
         calendar.isDate(day, inSameDayAs: now)
     }

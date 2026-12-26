@@ -51,6 +51,7 @@ public struct ReminderEngine: Sendable {
             settings: state.settings,
             randomMovement: state.randomMovement,
             summary: state.summary,
+            breakDays: state.breakDays,
             status: status,
             shortRemaining: state.short.remaining,
             longRemaining: state.long.remaining,
@@ -292,6 +293,7 @@ public struct ReminderEngine: Sendable {
         // Today's counters only. A break that ran out before midnight belongs to a day
         // whose summary has already been discarded.
         if state.summary.covers(completedAt, calendar: calendar) {
+            if state.summary.completed == 0 { state.breakDays += 1 }
             state.summary.recordCompletion(of: active.kind)
         }
         switch active.kind {

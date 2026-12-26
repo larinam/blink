@@ -84,6 +84,9 @@ struct Absence: Codable, Equatable, Sendable {
 public struct EngineState: Codable, Equatable, Sendable {
     var settings: AppSettings
     var summary: DailySummary
+    /// Days with at least one completed guided break. Only ever increases, and keeps no
+    /// record of which days they were.
+    var breakDays: Int
     var short: Schedule
     var long: Schedule
     var movement: Schedule
@@ -145,6 +148,9 @@ public struct EngineState: Codable, Equatable, Sendable {
             summary.skipped = max(0, summary.skipped)
             summary.snoozed = max(0, summary.snoozed)
         }
+        // A summary with a completion is itself a break day. This also gives state saved
+        // before the count existed credit for the one day it can still show.
+        breakDays = max(breakDays, summary.completed > 0 ? 1 : 0)
 
         // An owed occurrence always has its schedule at or past target: between becoming due
         // and any idle rollback, accrual grows by at least what the rollback removes, since
@@ -175,6 +181,7 @@ public struct EngineState: Codable, Equatable, Sendable {
         let settings = AppSettings()
         self.settings = settings
         self.summary = DailySummary(now: now, calendar: calendar)
+        self.breakDays = 0
         self.short = Schedule(target: settings.shortInterval)
         self.long = Schedule(target: settings.longInterval)
         self.movement = Schedule(target: settings.movementInterval)
@@ -189,16 +196,18 @@ public struct EngineState: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case settings, summary, short, long, movement, blink, dueBreak, activeBreak, randomMovement
+        case settings, summary, breakDays, short, long, movement, blink, dueBreak, activeBreak, randomMovement
         case quietActive, quietUntil, graceRemaining, absence, countedSinceLastInput
     }
 
-    /// A missing movement schedule starts a fresh interval for saved-state compatibility.
+    /// A missing movement schedule starts a fresh interval and a missing break day count
+    /// starts at zero for saved-state compatibility.
     /// Other non-optional fields remain required.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         settings = try container.decode(AppSettings.self, forKey: .settings)
         summary = try container.decode(DailySummary.self, forKey: .summary)
+        breakDays = try container.decodeIfPresent(Int.self, forKey: .breakDays) ?? 0
         short = try container.decode(Schedule.self, forKey: .short)
         long = try container.decode(Schedule.self, forKey: .long)
         movement = try container.decodeIfPresent(Schedule.self, forKey: .movement)

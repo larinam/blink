@@ -61,6 +61,7 @@ Open `Package.swift` in Xcode to work on the source. `scripts/build.sh debug` cr
 - Settings includes independent switches, timing controls, previews, completion sound, and optional launch at login. Save applies reminder edits; changing a timer restarts that schedule. Unsaved edits survive page changes and closing/reopening Settings until Blink quits. Launch at login applies immediately.
 - Restoring recommended defaults turns optional movement reminders off; enable them again to resume the hourly schedule.
 - Today contains timed eye, movement, and long-break completions, skipped/ended-early breaks, and snooze actions. It resets at local midnight. Natural absences adjust the schedule without adding guided completions.
+- The menu counts your break days: days when you finished at least one guided break. The count never goes down, and days off or skipped breaks don’t affect it.
 - Choose **Send feedback** in the menu or **Feedback** in the app’s sidebar to write to **blink@wellkernel.com**. Open your email app, open a Gmail draft directly, or copy the address for another email service.
 
 On a U.S. keyboard, press **⌃⌥⌘B** (Control–Option–Command–B) from any app to open Blink. Settings shows the corresponding key for your current keyboard layout and updates when it changes. It registers only that shortcut with macOS and does not monitor ordinary keystrokes. Settings reports if another registration prevents the shortcut from being available.
@@ -75,7 +76,7 @@ Blink works offline. It does not use the camera, microphone, screen recording, i
 
 The Feedback page opens your email app or Gmail only when you choose that option, with the recipient and subject filled in. Blink attaches no data and sends nothing automatically; you choose what to write and send.
 
-Direct downloads and Homebrew builds store settings, schedule progress and daily counters in this file.
+Direct downloads and Homebrew builds store settings, schedule progress, daily counters and your break day count in this file.
 
 ```text
 ~/Library/Application Support/Blink/state.json
@@ -83,7 +84,7 @@ Direct downloads and Homebrew builds store settings, schedule progress and daily
 
 The [sandboxed edition](docs/development.md#mac-app-store-and-testflight) uses a separate container. When switching to TestFlight, quit the previous copy first. In Settings, choose **Import settings…**, select the file above, review your preferences and save. Your original file stays intact. See [privacy and storage locations](PRIVACY.md).
 
-No daily history is retained. Break completion means a timer finished, not that gaze, blinking, or rest was verified. Eye care guidance is a habit aid, not a promise to prevent or treat eye conditions.
+Blink keeps the total number of break days, but not which days they were, and no other daily history. Break completion means a timer finished, not that gaze, blinking, or rest was verified. Eye care guidance is a habit aid, not a promise to prevent or treat eye conditions.
 
 Only one Blink process can use a saved-data folder at a time. Opening another copy with the same folder shows an explanation and exits before loading or saving state. Ownership ends automatically if Blink quits or crashes.
 
