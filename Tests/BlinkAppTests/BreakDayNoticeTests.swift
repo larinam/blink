@@ -11,7 +11,7 @@ struct BreakDayNoticeTests {
         var time: TimeInterval = 1000
         var idle: TimeInterval = 20
 
-        init() { notice.breakDayAdded() }
+        init() { notice.breakCounted() }
 
         func tick(_ snapshot: EngineSnapshot = snapshot(), input: Bool = false, canPresent: Bool = true) -> Bool {
             time += 1
@@ -36,7 +36,7 @@ struct BreakDayNoticeTests {
                        pendingBreak: pending, activeBreak: active, isQuiet: quiet, quietUntil: nil)
     }
 
-    @Test("Nothing shows until a break day is added")
+    @Test("Nothing shows until a break is counted")
     func idleByDefault() {
         var notice = BreakDayNotice()
         let isShown = notice.update(Self.snapshot(), time: 1, idleSeconds: 0, canPresent: true)
@@ -88,6 +88,17 @@ struct BreakDayNoticeTests {
         let session = Session()
         for _ in 0..<100 { #expect(!session.tick(canPresent: false)) }
         #expect(session.tick(input: true))
+    }
+
+    @Test("Each counted break shows the card again")
+    func laterBreaks() {
+        let session = Session()
+        for completed in 2...4 {
+            while session.tick(Self.snapshot(completed: completed - 1), input: true) {}
+            #expect(!session.tick(Self.snapshot(completed: completed - 1), input: true))
+            session.notice.breakCounted()
+            #expect(session.tick(Self.snapshot(completed: completed)))
+        }
     }
 
     @Test("Midnight, quiet mode, a new break or a due reminder ends it for good", arguments: [

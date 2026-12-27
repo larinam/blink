@@ -78,9 +78,15 @@ extension EngineSnapshot {
     /// says nothing about days or breaks that were missed.
     var breakDaysText: String {
         let today = summary.completed
-        if today > 0 { return "Break day \(breakDays) · \(today) \(today == 1 ? "break" : "breaks") today" }
+        if today > 0 { return "\(breakDayTitle) · \(today) \(today == 1 ? "break" : "breaks") today" }
         if breakDays > 0 { return "\(breakDays) break \(breakDays == 1 ? "day" : "days") so far" }
         return "A little space between screens."
+    }
+
+    /// The break day card's two lines, which VoiceOver also hears when a break completes.
+    var breakDayTitle: String { "Break day \(breakDays)" }
+    var breaksTodayText: String {
+        summary.completed == 1 ? "First break today." : "\(summary.completed) breaks today."
     }
 
     var nextScheduledBreak: BreakKind? {

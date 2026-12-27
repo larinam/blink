@@ -26,11 +26,12 @@ final class ReminderAnnouncer {
 
     func settingsSaved() { speak("Settings saved.") }
 
-    func completed(_ kind: BreakKind, newBreakDay: Int? = nil, unavailable: Bool) {
+    /// `counted` is the snapshot that includes this break, or nil if today's counters do not.
+    func completed(_ kind: BreakKind, counted: EngineSnapshot? = nil, unavailable: Bool) {
         // Quiet mode still permits explicitly started breaks and their chime.
         // Give VoiceOver the same completion signal for those voluntary breaks.
         guard !unavailable else { return }
-        speak("\(kind.title) complete." + (newBreakDay.map { " Break day \($0)." } ?? ""))
+        speak("\(kind.title) complete." + (counted.map { " \($0.breakDayTitle). \($0.breaksTodayText)" } ?? ""))
     }
 
     private static func post(_ text: String) {

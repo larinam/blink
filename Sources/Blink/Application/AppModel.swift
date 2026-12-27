@@ -90,21 +90,21 @@ final class AppModel: ObservableObject {
         unavailable = monitor.isUnavailable
         let suspendingTime = seconds(suspendingOrigin.duration(to: suspendingClock.now))
         let interval = availability.sample(time: time, suspendingTime: suspendingTime, isUnavailable: unavailable)
-        let previousBreakDays = engine.snapshot.breakDays
+        let previousSummary = engine.snapshot.summary
         let effects = engine.tick(now: now, elapsed: interval.elapsed, unavailableElapsed: interval.unavailableElapsed,
                                   idleSeconds: monitor.idleSeconds, isUnavailable: unavailable)
         // Compared rather than taken from an effect: a break that finishes while the Mac is
         // locked has no effect, and its card should still greet the user on return.
-        let breakDays = engine.snapshot.breakDays
-        let isNewBreakDay = breakDays > previousBreakDays
-        if isNewBreakDay { breakDayNotice.breakDayAdded() }
+        let current = engine.snapshot
+        let isCounted = current.summary.hasNewCompletion(since: previousSummary)
+        if isCounted { breakDayNotice.breakCounted() }
         publish(persist: time - lastPersist >= 15 || !effects.isEmpty, forceInterface: forceInterface)
         if time - lastPersist >= 15 { lastPersist = time }
         for effect in effects {
             switch effect {
             case .blink: overlays.showBlink()
             case .breakCompleted(let kind):
-                announcements.completed(kind, newBreakDay: isNewBreakDay ? breakDays : nil, unavailable: unavailable)
+                announcements.completed(kind, counted: isCounted ? current : nil, unavailable: unavailable)
                 if snapshot.settings.completionSoundEnabled && !unavailable {
                     NSSound(named: "Glass")?.play()
                 }
@@ -245,7 +245,7 @@ final class AppModel: ObservableObject {
         }
         if breakDayNotice.update(current, time: elapsedTime, idleSeconds: monitor.idleSeconds,
                                  canPresent: !unavailable && !overlays.isPreviewing) {
-            overlays.showBreakDay(current.breakDays)
+            overlays.showBreakDay(current)
         } else {
             overlays.dismissBreakDay()
         }

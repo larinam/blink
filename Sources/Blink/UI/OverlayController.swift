@@ -124,14 +124,14 @@ final class OverlayController {
         state.isPreview = false
     }
 
-    /// The day's first completed break. Like a cue it ignores clicks and never takes focus;
+    /// Shown after each completed break. Like a cue it ignores clicks and never takes focus;
     /// the caller decides how long it stays.
-    func showBreakDay(_ breakDay: Int) {
+    func showBreakDay(_ snapshot: EngineSnapshot) {
         guard !showingBreak, prompt == nil, breakDayPanel == nil else { return }
         dismissBlink()
         let panel = makePanel(size: BreakDayView.size)
         panel.ignoresMouseEvents = true
-        panel.contentView = NSHostingView(rootView: BreakDayView(breakDay: breakDay))
+        panel.contentView = NSHostingView(rootView: BreakDayView(snapshot: snapshot))
         positionPrompt(panel)
         breakDayPanel = panel
         panel.orderFrontRegardless()
@@ -326,17 +326,17 @@ struct BreakPromptView: View {
     }
 }
 
-/// Shown after the first completed break of the day, when the break day count goes up.
+/// Shown after each completed break, with the break day count and today's breaks.
 struct BreakDayView: View {
     static let size = CGSize(width: 232, height: 70)
-    let breakDay: Int
+    let snapshot: EngineSnapshot
     var body: some View {
         HStack(spacing: 12) {
             EyeMark(size: 38)
             VStack(alignment: .leading, spacing: 3) {
                 // Verbatim, so the number matches the menu instead of gaining a separator.
-                Text(verbatim: "Break day \(breakDay)").font(.system(size: 17, weight: .semibold, design: .rounded)).monospacedDigit()
-                Text("First break today.").font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(verbatim: snapshot.breakDayTitle).font(.system(size: 17, weight: .semibold, design: .rounded)).monospacedDigit()
+                Text(verbatim: snapshot.breaksTodayText).font(.system(size: 12)).foregroundStyle(.secondary)
             }
         }
         .padding(16).frame(width: Self.size.width, height: Self.size.height, alignment: .leading)

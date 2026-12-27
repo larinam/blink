@@ -38,14 +38,21 @@ struct ReminderAccessibilityTests {
         #expect(spoken == ["Movement break complete."])
     }
 
-    @Test("The day's first completion adds the break day to the same announcement")
-    func newBreakDay() {
+    @Test("Every counted completion adds the card's text to the same announcement")
+    func breakDay() {
         var spoken: [String] = []
         let announcer = ReminderAnnouncer { spoken.append($0) }
-        announcer.completed(.short, newBreakDay: 13, unavailable: true)
+        func counted(_ completed: Int) -> EngineSnapshot {
+            EngineSnapshot(settings: AppSettings(), summary: DailySummary(day: .distantPast, shortCompleted: completed),
+                           breakDays: 13, status: .running, shortRemaining: 1200, longRemaining: 7200,
+                           pendingBreak: nil, activeBreak: nil, isQuiet: false, quietUntil: nil)
+        }
+        announcer.completed(.short, counted: counted(1), unavailable: true)
         #expect(spoken.isEmpty)
-        announcer.completed(.short, newBreakDay: 13, unavailable: false)
-        #expect(spoken == ["Eye break complete. Break day 13."])
+        announcer.completed(.short, counted: counted(1), unavailable: false)
+        announcer.completed(.long, counted: counted(2), unavailable: false)
+        #expect(spoken == ["Eye break complete. Break day 13. First break today.",
+                           "Long break complete. Break day 13. 2 breaks today."])
     }
 
     @Test("An explicitly started break can announce completion during quiet mode")

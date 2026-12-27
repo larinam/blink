@@ -68,16 +68,20 @@ struct OverlayLifecycleTests {
         let baseline = Set(NSApplication.shared.windows.map(ObjectIdentifier.init))
         let overlays = OverlayController()
         defer { overlays.hideAll() }
+        let snapshot = EngineSnapshot(
+            settings: AppSettings(), summary: DailySummary(day: .distantPast, shortCompleted: 2), breakDays: 13,
+            status: .running, shortRemaining: 1200, longRemaining: 7200,
+            pendingBreak: nil, activeBreak: nil, isQuiet: false, quietUntil: nil)
         func card() -> NSWindow? {
             visiblePanels(excluding: baseline).first { $0.frame.size == BreakDayView.size }
         }
 
-        overlays.showBreakDay(13)
+        overlays.showBreakDay(snapshot)
         let first = try #require(card())
         #expect(first.ignoresMouseEvents && !first.canBecomeKey && !first.isKeyWindow)
         #expect(NSScreen.screens.contains { $0.visibleFrame.contains(first.frame) })
         // Repeated ticks keep the same card, and a scheduled cue does not cover it.
-        overlays.showBreakDay(13)
+        overlays.showBreakDay(snapshot)
         overlays.showBlink()
         #expect(visiblePanels(excluding: baseline) == [first])
         overlays.displaysChanged()
@@ -92,19 +96,19 @@ struct OverlayLifecycleTests {
             ("cue preview", { overlays.showBlink(isPreview: true) }),
         ]
         for (name, replace) in replacements {
-            overlays.showBreakDay(13)
+            overlays.showBreakDay(snapshot)
             #expect(card() != nil)
             replace()
             #expect(card() == nil, Comment(rawValue: name))
             #expect(!visiblePanels(excluding: baseline).isEmpty, Comment(rawValue: name))
             overlays.hideAll()
         }
-        overlays.showBreakDay(13)
+        overlays.showBreakDay(snapshot)
         overlays.hideAll()
         #expect(visiblePanels(excluding: baseline).isEmpty)
     }
 
-    @Test("Only the day's first finished break shows the card, until the user is back")
+    @Test("Every finished break shows the card until the user is back")
     @MainActor
     func breakDayCardFollowsTheModel() async throws {
         let baseline = Set(NSApplication.shared.windows.map(ObjectIdentifier.init))
@@ -137,7 +141,7 @@ struct OverlayLifecycleTests {
         defer { first.stop() }
         try await Task.sleep(for: .milliseconds(20))
         first.tick()
-        #expect(spoken == ["Eye break complete. Break day 1."])
+        #expect(spoken == ["Eye break complete. Break day 1. First break today."])
         #expect(visiblePanels(excluding: baseline).count == 1)
         try await Task.sleep(for: .milliseconds(200))
         first.tick()
@@ -149,15 +153,18 @@ struct OverlayLifecycleTests {
         first.tick()
         #expect(visiblePanels(excluding: baseline).isEmpty)
 
+        // A later break the same day leaves the count alone but shows it again.
         first.stop()
+        input.idle = 100
         let saved = try #require(try StateStore(directory: directory).load())
         let second = try model(continuing: saved) { spoken.append($0) }
         defer { second.stop() }
         try await Task.sleep(for: .milliseconds(20))
         second.tick()
         #expect(second.snapshot.summary.shortCompleted == 2)
-        #expect(spoken.last == "Eye break complete.")
-        #expect(visiblePanels(excluding: baseline).isEmpty)
+        #expect(second.snapshot.breakDays == 1)
+        #expect(spoken.last == "Eye break complete. Break day 1. 2 breaks today.")
+        #expect(visiblePanels(excluding: baseline).count == 1)
     }
 
     @Test("All break previews close without leaving any windows")

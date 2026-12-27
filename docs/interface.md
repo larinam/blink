@@ -22,11 +22,11 @@ A started break has a click-through dimmer and a separate countdown/control pane
 
 ## Break day card
 
-The day's first completed break shows a 232 × 70-point card with “Break day 13” and “First break today.” It appears where prompts do, at the top right of the pointer's display, without animation, dimming, or buttons. It ignores clicks and cannot become key. Later breaks that day end as usual.
+Every completed break shows a 232 × 70-point card with “Break day 13” above “First break today.” or, later in the day, “3 breaks today.” It appears where prompts do, at the top right of the pointer's display, without animation, dimming, or buttons. It ignores clicks and cannot become key.
 
 A break ends while the user is looking away, so the card waits for keyboard or pointer input and closes about four seconds later. It hides while the user is idle or the Mac is unavailable, then appears again on return. With away detection off, it closes after five minutes without input. Quiet mode, midnight, a started break, or a due prompt ends it for good; a preview hides it only while the preview is open. Scheduled blink cues are discarded while it is visible, because they use the same corner.
 
-VoiceOver hears the count in the completion announcement: “Eye break complete. Break day 13.” That announcement still follows the rules below, so a break that finishes while the Mac is unavailable shows the card on return without speech. [BreakDayNotice.swift](../Sources/Blink/Application/BreakDayNotice.swift) owns the timing.
+VoiceOver hears the same text in the completion announcement: “Eye break complete. Break day 13. 3 breaks today.” That announcement still follows the rules below, so a break that finishes while the Mac is unavailable shows the card on return without speech. [BreakDayNotice.swift](../Sources/Blink/Application/BreakDayNotice.swift) owns the timing.
 
 ## Pointer targets and accessibility
 

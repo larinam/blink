@@ -107,6 +107,17 @@ struct BreakDayTests {
         #expect(harness.snapshot.breakDays == 0)
     }
 
+    @Test("Each counted break is noticed once, including the first after a busier day")
+    func newCompletions() {
+        let day = Harness.start, nextDay = day.addingTimeInterval(Self.day)
+        let three = DailySummary(day: day, shortCompleted: 2, longCompleted: 1)
+        #expect(three.hasNewCompletion(since: DailySummary(day: day, shortCompleted: 2)))
+        #expect(!three.hasNewCompletion(since: three))
+        #expect(!DailySummary(day: day, shortCompleted: 3, skipped: 1, snoozed: 1).hasNewCompletion(since: three))
+        #expect(!DailySummary(day: nextDay).hasNewCompletion(since: three))
+        #expect(DailySummary(day: nextDay, shortCompleted: 1).hasNewCompletion(since: three))
+    }
+
     @Test("The count survives relaunches, on the same day and after a gap")
     func survivesRelaunch() throws {
         var harness = Harness()

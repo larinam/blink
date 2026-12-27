@@ -37,8 +37,12 @@ struct VisualTests {
             try render(OnboardingView(model: model), size: NSSize(width: 650, height: 705), scheme: scheme, appearance: appearance, to: directory.appendingPathComponent("onboarding-\(name).png"))
             try render(MenuView(model: model, openPage: { _ in }, close: {}, quit: {}).fixedSize(), size: NSSize(width: 368, height: 480), scheme: scheme, appearance: appearance, to: directory.appendingPathComponent("menu-\(name).png"), fitContent: true)
             try render(BreakPromptView(kind: .short, start: {}, snooze: {}, skip: {}), size: NSSize(width: 356, height: 254), scheme: scheme, appearance: appearance, to: directory.appendingPathComponent("prompt-\(name).png"))
-            for breakDay in [1, 1234] {
-                try render(BreakDayView(breakDay: breakDay), size: BreakDayView.size, scheme: scheme, appearance: appearance, to: directory.appendingPathComponent("break-day-\(breakDay)-\(name).png"))
+            for (breakDay, today) in [(1, 1), (1234, 123)] {
+                let snapshot = EngineSnapshot(
+                    settings: settings, summary: DailySummary(day: .distantPast, shortCompleted: today), breakDays: breakDay,
+                    status: .running, shortRemaining: 1200, longRemaining: 7200,
+                    pendingBreak: nil, activeBreak: nil, isQuiet: false, quietUntil: nil)
+                try render(BreakDayView(snapshot: snapshot), size: BreakDayView.size, scheme: scheme, appearance: appearance, to: directory.appendingPathComponent("break-day-\(breakDay)-\(name).png"))
             }
             for activity in MovementActivity.allCases {
                 var movementSettings = settings

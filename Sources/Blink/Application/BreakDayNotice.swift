@@ -1,7 +1,7 @@
 import BlinkCore
 import Foundation
 
-/// Decides when the card for a new break day is on screen.
+/// Decides when the break day card, shown after each completed break, is on screen.
 ///
 /// A break ends while the user is looking away, or has left, so the card waits for keyboard
 /// or pointer input and only then starts to time out. It is hidden while nobody can see it
@@ -17,7 +17,7 @@ struct BreakDayNotice {
     private var shownAt: TimeInterval?
     private var returnedAt: TimeInterval?
 
-    mutating func breakDayAdded() {
+    mutating func breakCounted() {
         self = BreakDayNotice()
         isWaiting = true
     }

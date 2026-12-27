@@ -59,6 +59,12 @@ public struct DailySummary: Codable, Equatable, Sendable {
     /// Guided breaks of every kind whose timer ran to completion.
     public var completed: Int { shortCompleted + movementCompleted + longCompleted }
 
+    /// Whether a guided break was counted after `earlier` was taken. Counters restart at
+    /// midnight, so the first break of a new day counts however many the day before had.
+    public func hasNewCompletion(since earlier: DailySummary) -> Bool {
+        completed > (day == earlier.day ? earlier.completed : 0)
+    }
+
     public func covers(_ now: Date, calendar: Calendar = .current) -> Bool {
         calendar.isDate(day, inSameDayAs: now)
     }
