@@ -7,9 +7,18 @@ enum SchedulingConstants {
     /// Observed lock/sleep long enough to reset the short schedule.
     static let unavailableShortReset: TimeInterval = 20
     /// Absence long enough to reset the movement schedule: the user was already away.
+    /// Observed lock/sleep this long resets the long schedule too, unless the long break
+    /// itself is set to last longer.
     static let movementReset: TimeInterval = 300
-    /// Absence long enough to reset every break schedule.
+    /// Absence long enough to reset every break schedule, even if it was only inferred
+    /// from missing input and could have been quiet reading.
     static let bothReset: TimeInterval = 900
+    /// Shortest observed lock/sleep that answers a waiting prompt.
+    static let promptAnsweredByLeaving: TimeInterval = 60
+    /// How close a bigger break must be to take a smaller one's place.
+    static let mergeWindow: TimeInterval = 300
+    /// Counted screen time without another prompt after the user answers one.
+    static let quietAfterAnswer: TimeInterval = 300
     /// Counted screen time a snooze defers an occurrence by.
     static let snoozeCredit: TimeInterval = 300
     /// Settling time before an overdue prompt appears after quiet or inactivity ends.
@@ -61,6 +70,9 @@ struct Absence: Codable, Equatable, Sendable {
     var didResetShort: Bool = false
     var didResetMovement: Bool = false
     var didResetBoth: Bool = false
+    /// The prompt that was waiting when the Mac became unavailable, until being away answers
+    /// it. Not saved: a relaunch discards the whole absence.
+    var waitingBreak: BreakKind?
 
     init() {}
 
@@ -152,11 +164,10 @@ public struct EngineState: Codable, Equatable, Sendable {
         // before the count existed credit for the one day it can still show.
         breakDays = max(breakDays, summary.completed > 0 ? 1 : 0)
 
-        // An owed occurrence always has its schedule at or past target: between becoming due
-        // and any idle rollback, accrual grows by at least what the rollback removes, since
-        // the rollback is bounded by the counted time since the last input. So a `dueBreak`
-        // whose schedule is not due cannot have been earned, and a prompt for a disabled
-        // break could never be cleared by the schedules at all.
+        // An owed occurrence always has its schedule at or past target: the engine withdraws
+        // one that an idle rollback takes back below it. So a `dueBreak` whose schedule is
+        // not due cannot have been earned, and a prompt for a disabled break could never be
+        // cleared by the schedules at all.
         if let due = dueBreak, !settings.isEnabled(due) || !schedule(for: due).isDue {
             dueBreak = nil
         }

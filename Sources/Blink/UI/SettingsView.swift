@@ -73,7 +73,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         SectionEyebrow(text: "Make it your rhythm")
                         Text("Gentle by default.").font(.system(size: 27, weight: .semibold, design: .rounded))
-                        Text("Adjust the reminders to fit your day. They count screen time and pause while you’re away or on a break.")
+                        Text("Adjust the reminders to fit your day. They count screen time and pause while you’re away or on a break. Breaks due within a few minutes of each other become one: long first, then movement, then eye.")
                             .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }.padding(.bottom, 6)
                     Card(padding: 17) {

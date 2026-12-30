@@ -223,7 +223,7 @@ struct MovementTests {
         #expect(harness.snapshot.summary.movementCompleted == 0)
     }
 
-    @Test("A five-minute lock resets movement; a four-minute lock does not")
+    @Test("A five-minute lock resets movement and long breaks; a four-minute lock does not")
     func lockThreshold() {
         var settings = onDefaults()
         settings.idleDetectionEnabled = false
@@ -232,13 +232,14 @@ struct MovementTests {
         short.work(1800)
         short.locked(240)
         #expect(short.snapshot.movementRemaining == 3600 - 1800)
+        #expect(short.snapshot.longRemaining == 7200 - 1800)
         #expect(short.snapshot.shortRemaining == 1200)
 
         var long = Harness(settings: settings)
         long.work(1800)
         long.locked(300)
         #expect(long.snapshot.movementRemaining == 3600)
-        #expect(long.snapshot.longRemaining == 7200 - 1800)
+        #expect(long.snapshot.longRemaining == 7200)
     }
 
     @Test("A five-minute sleep resets movement")

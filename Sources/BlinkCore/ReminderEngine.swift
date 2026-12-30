@@ -57,6 +57,7 @@ public struct ReminderEngine: Sendable {
             longRemaining: state.long.remaining,
             movementRemaining: state.movement.remaining,
             pendingBreak: canPresent ? state.dueBreak : nil,
+            waitingBreak: state.quietActive ? nil : state.dueBreak,
             activeBreak: state.activeBreak,
             isQuiet: state.quietActive,
             quietUntil: state.quietUntil
@@ -178,22 +179,24 @@ public struct ReminderEngine: Sendable {
         state.summary.snoozed += 1
         // Five counted minutes from *now*, not from when the prompt first appeared —
         // otherwise snoozing a prompt that sat unanswered leaves it instantly overdue.
-        switch due {
-        case .short: state.short.target = state.short.accrued + SchedulingConstants.snoozeCredit
-        case .long: state.long.target = state.long.accrued + SchedulingConstants.snoozeCredit
-        case .movement: state.movement.target = state.movement.accrued + SchedulingConstants.snoozeCredit
-        }
+        reschedule(due, after: SchedulingConstants.snoozeCredit)
         state.dueBreak = nil
+        holdOtherBreaks(after: due)
+        // A bigger break may be about to take the snoozed one's place. It then asks at the
+        // time Snooze promised, rather than some minutes after it.
+        let asking = snapshot.breakAsking(for: due)
+        if asking != due { reschedule(asking, after: SchedulingConstants.snoozeCredit) }
     }
 
     /// Dismisses the pending occurrence and schedules its next normal interval. No rest is
-    /// recorded, and an action on one kind never touches another kind's schedule.
+    /// recorded, and other breaks keep their progress apart from the quiet minutes that
+    /// follow every answer.
     public mutating func skip(now: Date) {
         rollOverDayIfNeeded(now: now)
         guard let due = state.dueBreak else { return }
         state.summary.skipped += 1
         restartSchedule(for: due)
-        state.dueBreak = nil
+        holdOtherBreaks(after: due)
     }
 
     /// Ends a running break before its timer finishes. Counted as skipped: the timer did
@@ -204,6 +207,7 @@ public struct ReminderEngine: Sendable {
         state.activeBreak = nil
         state.summary.skipped += 1
         restartSchedule(for: active.kind)
+        holdOtherBreaks(after: active.kind)
         clearPostBreakAccrual()
     }
 
@@ -296,11 +300,20 @@ public struct ReminderEngine: Sendable {
             if state.summary.completed == 0 { state.breakDays += 1 }
             state.summary.recordCompletion(of: active.kind)
         }
-        switch active.kind {
+        creditBreak(active.kind)
+        clearPostBreakAccrual()
+
+        // No chime into a sleeping or locked Mac, and never replayed on wake.
+        return completedWhileAvailable ? [.breakCompleted(active.kind)] : []
+    }
+
+    /// Resets the schedules that a finished break, or leaving the Mac for as long, covers.
+    private mutating func creditBreak(_ kind: BreakKind) {
+        switch kind {
         case .short:
             restartSchedule(for: .short)
         case .long:
-            // A completed long break resets every break schedule.
+            // A long break resets every break schedule.
             restartSchedule(for: .short)
             restartSchedule(for: .long)
             restartSchedule(for: .movement)
@@ -309,10 +322,20 @@ public struct ReminderEngine: Sendable {
             restartSchedule(for: .short)
             restartSchedule(for: .movement)
         }
-        clearPostBreakAccrual()
+        holdOtherBreaks(after: kind)
+    }
 
-        // No chime into a sleeping or locked Mac, and never replayed on wake.
-        return completedWhileAvailable ? [.breakCompleted(active.kind)] : []
+    /// Gives the user a few quiet minutes after answering a prompt or ending a break. Never
+    /// holds a break past the answered one's own return, where the two would simply meet
+    /// again, nor past its own normal interval.
+    private mutating func holdOtherBreaks(after kind: BreakKind) {
+        // A switched-off break started by hand has no return to meet.
+        let nextReturn = state.settings.isEnabled(kind) ? state.schedule(for: kind).remaining : .infinity
+        let quiet = min(SchedulingConstants.quietAfterAnswer, nextReturn)
+        for other in BreakKind.allCases where other != kind && state.settings.isEnabled(other) {
+            let hold = min(quiet, state.settings.interval(for: other))
+            if state.schedule(for: other).remaining < hold { reschedule(other, after: hold) }
+        }
     }
 
     /// Break time is not counted screen time, so nothing accrued during it may later be
@@ -322,6 +345,16 @@ public struct ReminderEngine: Sendable {
         state.dueBreak = nil
         state.countedSinceLastInput = 0
         state.blink.restart(interval: state.settings.blinkInterval)
+    }
+
+    /// Makes `kind` due after `delay` more counted seconds, keeping its accrued time for the
+    /// idle rollback.
+    private mutating func reschedule(_ kind: BreakKind, after delay: TimeInterval) {
+        switch kind {
+        case .short: state.short.target = state.short.accrued + delay
+        case .long: state.long.target = state.long.accrued + delay
+        case .movement: state.movement.target = state.movement.accrued + delay
+        }
     }
 
     private mutating func restartSchedule(for kind: BreakKind) {
@@ -344,6 +377,8 @@ public struct ReminderEngine: Sendable {
         stillAbsent: Bool
     ) {
         var absence = state.absence ?? Absence()
+        // Noted before the resets and the rollback below can clear it.
+        if unavailable > 0, absence.unavailableSeconds == 0 { absence.waitingBreak = state.dueBreak }
         absence.unavailableSeconds += unavailable
         // A tick the absence outlives belongs to it whole; one it ends inside contributes
         // only its unavailable part, the rest being screen time about to be counted.
@@ -361,6 +396,8 @@ public struct ReminderEngine: Sendable {
             state.blink.rollBack(rollback)
             absence.totalSeconds += rollback
             state.countedSinceLastInput = 0
+            // A break that came due only because of those minutes is not owed after all.
+            if let due = state.dueBreak, !state.schedule(for: due).isDue { state.dueBreak = nil }
         }
 
         if !absence.didResetShort
@@ -374,11 +411,23 @@ public struct ReminderEngine: Sendable {
             absence.didResetMovement = true
             restartSchedule(for: .movement)
         }
-        if !absence.didResetBoth && absence.totalSeconds >= SchedulingConstants.bothReset {
+        // Being locked or asleep is certain time away, so it covers a long break sooner than
+        // missing input does.
+        let lockCoversLong = absence.unavailableSeconds >= max(SchedulingConstants.movementReset, state.settings.longDuration)
+        if !absence.didResetBoth && (lockCoversLong || absence.totalSeconds >= SchedulingConstants.bothReset) {
             absence.didResetBoth = true
             restartSchedule(for: .short)
             restartSchedule(for: .long)
             restartSchedule(for: .movement)
+        }
+        // Leaving for as long as a waiting prompt asks for is taking that break.
+        if let waiting = absence.waitingBreak,
+           absence.unavailableSeconds >= max(SchedulingConstants.promptAnsweredByLeaving, state.settings.duration(for: waiting)) {
+            absence.waitingBreak = nil
+            creditBreak(waiting)
+            // As after a finished break: idle detected later in this absence must not roll
+            // back time from before it, which would stretch the quiet minutes.
+            state.countedSinceLastInput = 0
         }
 
         state.absence = absence
@@ -405,26 +454,22 @@ public struct ReminderEngine: Sendable {
         state.countedSinceLastInput = min(state.countedSinceLastInput + countable, idleSeconds)
     }
 
-    /// Priority is long, movement, then short. A due break replaces any lower-priority
-    /// occurrence that is due or already pending: the lower one is consumed and given a
-    /// fresh interval, with no completion and no skip recorded — the user was never offered
-    /// it, and the higher break gives at least the same rest.
+    /// Presents one break at a time. When two fall close together the smaller gives way: it is
+    /// consumed and given a fresh interval, with no completion and no skip recorded — the
+    /// user was never offered it, and the bigger break gives at least the same rest.
     private mutating func evaluateDueBreak() {
-        let longDue = state.settings.longEnabled && state.long.isDue
-        let movementDue = state.settings.movementEnabled && state.movement.isDue
-        let shortDue = state.settings.shortEnabled && state.short.isDue
+        func isDue(_ kind: BreakKind) -> Bool { state.settings.isEnabled(kind) && state.schedule(for: kind).isDue }
+        guard BreakKind.allCases.contains(where: isDue) else { return }
 
-        if longDue {
-            if movementDue || state.dueBreak == .movement { restartSchedule(for: .movement) }
-            if shortDue || state.dueBreak == .short { restartSchedule(for: .short) }
-            state.dueBreak = .long
-        } else if movementDue && state.dueBreak != .long {
-            if shortDue || state.dueBreak == .short { restartSchedule(for: .short) }
-            state.dueBreak = .movement
-            prepareMovement()
-        } else if shortDue && state.dueBreak == nil {
-            state.dueBreak = .short
+        let current = snapshot
+        for kind in BreakKind.allCases {
+            let asking = current.breakAsking(for: kind)
+            if asking != kind, min(current.remaining(for: kind), current.remaining(for: asking)) <= 0 {
+                restartSchedule(for: kind)
+            }
         }
+        state.dueBreak = BreakKind.allCases.filter(isDue).min { $0.priority < $1.priority }
+        prepareMovement()
     }
 
     private mutating func evaluateBlinkCue() -> EngineEffect? {

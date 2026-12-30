@@ -132,7 +132,8 @@ struct MenuView: View {
 
     private func countdownRow(_ kind: BreakKind) -> some View {
         let enabled = model.snapshot.settings.isEnabled(kind)
-        let value = model.snapshot.remaining(for: kind)
+        // A break that will give way to a bigger one counts down to that one.
+        let value = model.snapshot.remaining(for: model.snapshot.breakAsking(for: kind))
         return HStack(spacing: 10) {
             Image(systemName: kind.symbol).font(.system(size: 17))
                 .foregroundStyle(enabled ? BlinkStyle.accent : .secondary).frame(width: 22)

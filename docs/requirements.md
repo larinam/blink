@@ -13,7 +13,7 @@ Blink uses scheduled reminders, gentle overlays, and local storage. Its interact
 **R1 — Menu bar operation**
 
 - Run in the menu bar without a persistent Dock icon.
-- Show whether reminders are running, quiet, idle, or on a break, plus time until eye, movement, and long breaks in fixed-order rows and a next-break summary.
+- Show whether reminders are running, quiet, idle, or on a break, plus time until eye, movement, and long breaks in fixed-order rows and a next-break summary. A break that will give way to a bigger one counts down to that one.
 - Provide Start eye break, Move now, Start long break, Quiet mode, Settings, Today, and Quit. Move now is enabled when movement reminders are enabled.
 - Begin scheduling after onboarding. Offer an optional launch-at-login setting.
 
@@ -89,11 +89,12 @@ Present these defaults as supportive habits, without promising prevention or tre
 
 - **Counted screen time:** time while the app is running, the Mac is unlocked, its display is awake, and the user is not in an active break or detected idle period.
 - **Idle detection:** after five minutes without keyboard or pointer input, treat the absence as beginning at the last input. Remove that interval from counted screen time and stop reminders until activity resumes.
-- A detected idle absence resets eye and movement schedules; an observed absence of at least five minutes resets movement, and at least 15 minutes resets all three schedules. This is scheduling credit, not verified movement.
+- A detected idle absence resets eye and movement schedules, and one of at least 15 minutes resets all three. This is scheduling credit, not verified movement. A prompt that came due only during the removed interval is withdrawn.
 - Explain that inactivity is only an approximation and can include quiet reading. Allow idle detection to be disabled; lock and sleep detection remain active.
-- Lock and sleep pause counting immediately. An observed absence of at least 20 seconds resets the eye schedule; five minutes resets movement; 15 minutes resets all.
-- **Reminder priority:** long break, movement break, eye break, then blink cue. Present only one reminder at a time. A higher-priority due break consumes coincident lower-priority occurrences without completion or skip counters.
-- **Snooze:** defer that occurrence by five counted minutes from the user’s action, even if the prompt was left unanswered. **Skip:** dismiss it and schedule its next normal interval, without recording rest. A short-break action never resets the long-break schedule.
+- Lock and sleep pause counting immediately. At least 20 seconds locked or asleep resets the eye schedule. Five minutes resets movement, and long too unless the long break is set longer; then its own length does, up to 15 minutes. While a prompt waits, even hidden by quiet mode, being locked or asleep for at least a minute and at least that break's duration answers it like a finished break, without a completion or skip.
+- **Reminder priority:** long break, movement break, eye break, then blink cue. Present only one reminder at a time. When a higher-priority break will ask within five counted minutes of a lower-priority one, or within a quarter of the lower one's interval if that is shorter, ask only for the higher one, at its own time. The lower one starts a fresh interval without completion or skip counters. A prompt already shown stays until the higher break is due, including across a brief lock or a relaunch; one hidden by quiet mode gives way.
+- **Quiet after an answer:** after a break is finished, skipped, snoozed, or ended early, no other break asks for five counted minutes. The answered break's own return, or the other break's own interval, ends this sooner if it is shorter.
+- **Snooze:** defer that occurrence by five counted minutes from the user’s action, even if the prompt was left unanswered. If a higher-priority break would then take its place, ask for that one at the end of the snooze. **Skip:** dismiss it and schedule its next normal interval, without recording rest. A short-break action never resets the long-break schedule; it can only delay it by the quiet minutes or bring it forward to the end of a snooze.
 - An unanswered prompt remains available without repeated animations, sounds, or automatic countdown starts.
 - After quiet mode or inactivity ends, allow ten seconds before showing an overdue prompt. Show only the highest-priority due break; never replay a backlog.
 - Preserve settings, counters, and schedule progress across relaunches. Time while the app was closed is neither counted screen time nor credited rest.
@@ -110,9 +111,9 @@ Present these defaults as supportive habits, without promising prevention or tre
 Acceptance checks:
 
 1. At default settings, eye breaks become due after 20 counted minutes and long breaks after 120. When enabled, movement becomes due after 60; eye breaks do not erase movement or long-break progress.
-2. Simultaneous reminders produce one appropriate prompt.
+2. Simultaneous and close reminders produce one appropriate prompt, no other break asks within the quiet minutes after an answer, and the menu's next break is the one that asks.
 3. Start, snooze, skip, early exit, and completion update schedules and daily counters correctly.
-4. Five-minute and 15-minute idle periods receive the specified scheduling credit; disabling idle detection preserves quiet reading time.
+4. Five-minute and 15-minute idle periods, and one-minute and five-minute locks, receive the specified scheduling credit; disabling idle detection preserves quiet reading time.
 5. Lock, sleep, wake, relaunch, and midnight transitions preserve the intended timer behavior.
 6. Quiet mode suppresses automatic reminders while counting eligible time; manually started breaks preserve quiet, and resuming produces no reminder burst.
 7. Break overlays work across connected displays, remain dismissible, and leave no windows behind.

@@ -222,9 +222,8 @@ struct InvalidStateTests {
 
     @Test("A due break survives an idle absence that rolls its schedule back")
     func owedBreakSurvivesIdleRollback() {
-        // The invariant the normalization relies on, checked from the live side: the idle
-        // rollback can never take a due schedule back below its target, because it removes
-        // only counted time that the same schedule accrued.
+        // The prompt was earned before the last input, so the rollback leaves its schedule due.
+        // One earned only by the removed minutes is withdrawn; see CloseBreaksTests.
         var harness = Harness()
         harness.work(7200)
         #expect(harness.snapshot.pendingBreak == .long)

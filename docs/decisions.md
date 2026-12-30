@@ -1,6 +1,6 @@
 # Important decisions
 
-D1–D14 record settled choices in the current source and the reasons to preserve them. They do not state which build is installed or accepted; see [verification](verification.md).
+D1–D15 record settled choices in the current source and the reasons to preserve them. They do not state which build is installed or accepted; see [verification](verification.md).
 
 ## D1 — Keep scheduling deterministic
 
@@ -12,7 +12,7 @@ Durations use continuous elapsed time; local midnight and quiet expiry use wall 
 
 ## D3 — One due reminder, with no backlog
 
-Priority is long break, movement break, eye break, then blink cue. A due higher-priority break consumes any coincident or already pending lower-priority break and restarts that schedule without adding a completion or skip. Snooze sets the pending schedule's target to current accrued time plus 300 seconds, including when the prompt has sat unanswered. Eye completion resets the eye schedule; movement completion resets eye and movement while preserving long-break progress; long completion resets all three. Skip or early end resets only that break's schedule. Suppressed blink cues are discarded. These choices avoid duplicate credit and immediate repeat prompts. See [ScheduleTests.swift](../Tests/BlinkCoreTests/ScheduleTests.swift) and [MovementTests.swift](../Tests/BlinkCoreTests/MovementTests.swift).
+Priority is long break, movement break, eye break, then blink cue. A due higher-priority break consumes any close or already pending lower-priority break and restarts that schedule without adding a completion or skip; D15 defines close. Snooze sets the pending schedule's target to current accrued time plus 300 seconds, including when the prompt has sat unanswered. Eye completion resets the eye schedule; movement completion resets eye and movement while preserving long-break progress; long completion resets all three. Skip or early end resets only that break's schedule, and D15 holds the others briefly. Suppressed blink cues are discarded. These choices avoid duplicate credit and immediate repeat prompts. See [ScheduleTests.swift](../Tests/BlinkCoreTests/ScheduleTests.swift) and [MovementTests.swift](../Tests/BlinkCoreTests/MovementTests.swift).
 
 ## D4 — Quiet mode preserves voluntary actions
 
@@ -20,7 +20,7 @@ Quiet mode suppresses automatic reminders while eligible time still counts. Ente
 
 ## D5 — Credit only observed absence, without double subtraction
 
-Five minutes of input inactivity triggers idle detection and rollback bounded by counted time since the last input. Idle detection resets eye and movement schedules; 20 seconds of observed unavailability resets eye; a continuous absence reaching five minutes resets movement, and 15 minutes resets all three. Combined idle/lock/sleep stays one absence. Rollback cannot subtract sleep twice or reach across a reset, guided break, or relaunch. Natural absences never add guided completions. Idle detection is optional for quiet reading; lock/sleep monitoring remains active. See [AbsenceTests.swift](../Tests/BlinkCoreTests/AbsenceTests.swift).
+Five minutes of input inactivity triggers idle detection and rollback bounded by counted time since the last input. Idle detection resets eye and movement schedules, and a continuous absence of 15 minutes resets all three. Observed unavailability earns credit sooner because it is certain: 20 seconds resets eye, and five minutes resets movement and long. A long break set to last longer than that needs its own length. While a prompt waits, being away for that break's length, and at least a minute, answers it. Missing input does not earn this early credit, because the user may be reading; it clears a waiting prompt only through the resets above. Combined idle/lock/sleep stays one absence. Rollback cannot subtract sleep twice or reach across a reset, guided break, or relaunch, and it withdraws a prompt that was due only because of the minutes it removes. Natural absences never add guided completions. Idle detection is optional for quiet reading; lock/sleep monitoring remains active. See [AbsenceTests.swift](../Tests/BlinkCoreTests/AbsenceTests.swift).
 
 An explicitly started countdown continues during observed lock/sleep. If it completes while unavailable, the timer completion can update the appropriate day's counter, but no sound is replayed on wake. A coarse tick assigns completion to when the countdown actually elapsed, including across midnight. See [CoarseTickTests.swift](../Tests/BlinkCoreTests/CoarseTickTests.swift).
 
@@ -50,7 +50,7 @@ Variation keeps a repeated cue from becoming easy to ignore; it is presentation-
 
 Movement is a third, optional break between eye and long breaks. When enabled, its starting preferences are 60 counted minutes, one minute away, and a suggestion of 10 squats; users can choose another movement. Explicitly saved activity choices are preserved. These are habit preferences, with no repetition measurement or exercise-completion claim. Keep timer-based completion and End break, without a separate Done action.
 
-Movement follows D3's priority and completion rules and D5's absence credit. Its completion preserves long-break progress regardless of duration. Its five-minute absence reset is scheduling credit, not verified exercise, and natural absence adds no guided completions. Activity-only edits preserve schedule progress.
+Movement follows D3's priority and completion rules and D5's absence credit. Its completion preserves long-break progress regardless of duration. Movement never counts as the long break, even when both last a minute: otherwise hourly movement would keep long breaks from ever asking. Its five-minute absence reset is scheduling credit, not verified exercise, and natural absence adds no guided completions. Activity-only edits preserve schedule progress.
 
 Preserve D6's protection of saved data: decode older version-1 states with movement disabled and fresh movement fields, while retaining all previously required data, onboarding, timers, and counters. Movement UI uses the native control targets and compact prompt of the other breaks, a green accent, the 42% click-through dimmer, a small visible countdown, the optional completion chime, and the same manual and quiet actions. See [R8](requirements.md#functional-requirements) and [interface behavior](interface.md#prompts-breaks-and-previews).
 
@@ -75,3 +75,13 @@ Show encouragement as one total that cannot be lost. A streak needs rules for we
 Store only the number, so Blink still keeps no history of individual days. It follows today's counters exactly: a completion that the counters do not record, such as one found after midnight on wake, adds no break day. Older version-1 states decode with zero, raised to one when their saved summary already contains a completion. See [R7](requirements.md#functional-requirements) and [BreakDayTests.swift](../Tests/BlinkCoreTests/BreakDayTests.swift).
 
 Show the total after every completed break, not only the first, which is the only one that changes it. The card first appeared once a day to avoid noise, but that left later breaks without any encouragement. Today's count beside the total gives each card something new. Time the card from the user's return instead of from completion: the break asks them to look away, and people often lock the Mac for longer ones. It is Blink's own panel, so it needs no notification permission and leaves nothing in Notification Center. Quiet mode drops it rather than deferring it. See [the break day card](interface.md#break-day-card) and [BreakDayNoticeTests.swift](../Tests/BlinkAppTests/BreakDayNoticeTests.swift).
+
+## D15 — Treat close breaks as one
+
+The three schedules drift apart in ordinary use: a short lock resets eye alone, breaks are answered late, and snoozes return at odd times. Two prompts minutes apart ask for the same rest twice. So a break gives way when a higher-priority one will ask within five counted minutes. The window is at most a quarter of the smaller break's interval, which keeps breaks that come every few minutes from mostly disappearing. The bigger break keeps its own time instead of being pulled forward, so its interval setting stays true. The exception is a snooze that ends just before a bigger break: that break asks when the snooze ends, because Snooze promises five minutes.
+
+Compare with the break that will really ask. A movement break about to give way to a long break cannot also absorb an eye break, so an eye break is delayed by one window and not two. A prompt the user has seen stays until the bigger break is due, because removing it early would look like a fault. It also survives a brief lock or a relaunch. Quiet mode is different: the prompt may never have been seen, so it gives way.
+
+Every answer is followed by five counted minutes without another prompt. Skipping or snoozing is a request for quiet, and a finished break has just given rest. The hold never outlasts the answered break's own return or the held break's interval.
+
+The engine and the menu share `breakAsking(for:)`, so the countdown and the prompt cannot disagree. With nearly equal intervals, such as eye at 20 minutes and movement at 25, the smaller break may never ask; Settings mentions that close breaks become one. See [EngineSnapshot.swift](../Sources/BlinkCore/EngineSnapshot.swift) and [CloseBreaksTests.swift](../Tests/BlinkCoreTests/CloseBreaksTests.swift).

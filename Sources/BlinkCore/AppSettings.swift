@@ -202,6 +202,14 @@ public struct AppSettings: Codable, Equatable, Sendable {
         }
     }
 
+    /// How close a bigger break must be to take this one's place. Scaled down for short
+    /// intervals, so a break that comes every few minutes is not absorbed most of the time.
+    func mergeWindow(for kind: BreakKind) -> TimeInterval {
+        // The millisecond absorbs rounding for breaks set exactly one window apart, which
+        // would otherwise change sides from tick to tick.
+        min(SchedulingConstants.mergeWindow, interval(for: kind) / 4) + 0.001
+    }
+
     public func duration(for kind: BreakKind) -> TimeInterval {
         switch kind {
         case .short: shortDuration

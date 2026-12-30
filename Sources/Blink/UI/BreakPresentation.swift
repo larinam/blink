@@ -17,14 +17,6 @@ extension BreakKind {
         case .long: "leaf"
         }
     }
-
-    var priority: Int {
-        switch self {
-        case .long: 0
-        case .movement: 1
-        case .short: 2
-        }
-    }
 }
 
 extension MovementActivity {
@@ -66,14 +58,6 @@ extension MovementActivity {
 }
 
 extension EngineSnapshot {
-    func remaining(for kind: BreakKind) -> Double {
-        switch kind {
-        case .short: shortRemaining
-        case .movement: movementRemaining
-        case .long: longRemaining
-        }
-    }
-
     /// The menu's running status. Counts break days without calling them consecutive, and
     /// says nothing about days or breaks that were missed.
     var breakDaysText: String {
@@ -87,13 +71,6 @@ extension EngineSnapshot {
     var breakDayTitle: String { "Break day \(breakDays)" }
     var breaksTodayText: String {
         summary.completed == 1 ? "First break today." : "\(summary.completed) breaks today."
-    }
-
-    var nextScheduledBreak: BreakKind? {
-        BreakKind.allCases.filter { settings.isEnabled($0) }.min { first, second in
-            let lhs = remaining(for: first), rhs = remaining(for: second)
-            return lhs == rhs ? first.priority < second.priority : lhs < rhs
-        }
     }
 }
 
